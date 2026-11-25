@@ -5,7 +5,7 @@ write waits at most a second behind reads. A desktop that writes while
 it reads should stall less; reads give up ground in exchange.
 
 Ubuntu's generic kernel uses mq-deadline for rotating disks and none
-for NVMe, so this is a change for hard disks and SATA SSDs.
+for NVMe, so this is a change for SATA SSDs (raye-base gives hard disks bfq).
 
 From XanMod's 7.0 series.
 

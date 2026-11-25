@@ -1,0 +1,22 @@
+mm: page_alloc: no watermark boosting by default
+
+vm.watermark_boost_factor starts at 0 instead of 15000. Boosting wakes
+kswapd with a raised goal before any allocation failed, and under
+memory pressure it takes pages back from the programs that are trying
+to make progress: the desktop freezes for longer than it needs to. The
+sysctl still sets it back.
+
+From CachyOS (commit c21d3834d324, "CACHY: Disable watermark boosting
+by default", Sultan Alsawaf), without the CONFIG_CACHY switch. GPL-2.0.
+
+--- a/mm/page_alloc.c
++++ b/mm/page_alloc.c
+@@ -301,7 +301,7 @@
+ 
+ int min_free_kbytes = 1024;
+ int user_min_free_kbytes = -1;
+-static int watermark_boost_factor __read_mostly = 15000;
++static int watermark_boost_factor __read_mostly;
+ static int watermark_scale_factor = 10;
+ int defrag_mode;
+ 

@@ -6,7 +6,7 @@
 #
 # Runs as root in a resolute system (a chroot is fine) with deb-src:
 #
-#   KEYS=/var/lib/raye-release ./build.sh 7.0.0-43.43
+#   KEYS=/var/lib/raye-release ./build.sh 7.0.0-44.44
 #
 # KEYS holds two key pairs (never in this repository):
 #   raye-mok.key/.pem    signs the modules, built into the kernel
@@ -25,7 +25,8 @@
 # REV is the Raye build of a given Ubuntu version, the N in +rayeN. Raise
 # it when the kernel changes on the same Ubuntu version, or apt sees
 # nothing new to install. 1 was the GCC build without BORE, 3 the first
-# with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number).
+# with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number),
+# 4 the V1 kernel: CachyOS and XanMod patches, new Raye keys, EAC v2 checks.
 #
 # Output: ./out/*.deb
 
@@ -36,9 +37,16 @@ keys=${KEYS:?"KEYS: folder with the raye-mok and raye-boot key pairs"}
 jobs=${JOBS:-$(nproc)}
 work=${WORK:-$here/work}
 flavour=${FLAVOUR:-raye}
-rev=${REV:-3}
+rev=${REV:-4}
 out=$here/out
 abi=${version%.*}                 # 7.0.0-42
+# uname -r is <upstream>-<Ubuntu ABI>r<REV>-<flavour>, 7.0.15-44r4-raye:
+# every build is a package of its own name, so an upgrade installs NEXT
+# to the kernel that runs instead of over it, and apt keeps the previous
+# one to fall back to. With one name for every build, the kernel that
+# runs was replaced in place, and once Ubuntu's kernel is gone (V1)
+# nothing else would be left to start.
+localversion=-${abi##*-}r$rev-$flavour
 picture=$here/assets/raye-crash.pbm
 # where the picture goes in the source tree; Kconfig paths are relative to it
 logo_file=drivers/video/logo/logo_raye_crash_mono.pbm
@@ -181,6 +189,8 @@ done)
 grep -qxF "CONFIG_LOGO_LINUX_MONO_FILE=\"$logo_file\"" .config ||
     missing="$missing CONFIG_LOGO_LINUX_MONO_FILE"
 [ -z "$missing" ] || die "the configuration did not take: $missing"
+# what Easy Anti-Cheat Linux v2 asks of the kernel (docs/eac-v2.md)
+"$here/tools/eac-v2-check" .config || die "the configuration does not meet EAC Linux v2"
 
 say "Building (this takes a while)"
 rm -f "$work"/linux-image-*-"$flavour"_*.deb "$work"/linux-image-*-"$flavour"-dbg_*.deb \
@@ -188,7 +198,7 @@ rm -f "$work"/linux-image-*-"$flavour"_*.deb "$work"/linux-image-*-"$flavour"-db
 # HAVE_XXHASH=n: objtool builds its livepatch commands when libxxhash-dev
 # happens to be installed, and Ubuntu's klp-checksum.c does not compile
 # then (it is not in the source's build-depends); nothing here needs them
-make -s -j"$jobs" "$llvm" HAVE_XXHASH=n bindeb-pkg LOCALVERSION="-$flavour" KDEB_PKGVERSION="$version+$flavour$rev"
+make -s -j"$jobs" "$llvm" HAVE_XXHASH=n bindeb-pkg LOCALVERSION="$localversion" KDEB_PKGVERSION="$version+$flavour$rev"
 
 # what /proc/version will say; the .config could read Clang while the
 # objects came from GCC if LLVM= got lost on the way to debian/rules
@@ -227,12 +237,23 @@ for deb in linux-image-*-"$flavour"_*.deb; do
     for k in pkg/boot/vmlinuz-*; do
         sbsign --key "$keys/raye-boot.key" --cert "$keys/raye-boot.pem" --output "$k.signed" "$k"
         mv "$k.signed" "$k"
+        # the signature shim will check, with the certificate it will check it against
+        sbverify --cert "$keys/raye-boot.pem" "$k" >/dev/null 2>&1 ||
+            die "$k does not verify with raye-boot.pem"
     done
     # what changed above (signatures, compression) must show in the package
     (cd pkg && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' |
         sort -z | xargs -0 md5sum) > pkg/DEBIAN/md5sums
     size=$(du -sk --exclude=DEBIAN pkg | cut -f1)
     sed -i "s/^Installed-Size: .*/Installed-Size: $size/" pkg/DEBIAN/control
+    # what raye-system depends on next to Ubuntu's kernel
+    # (linux-generic-hwe-26.04 | raye-kernel-image): Ubuntu's kernel can
+    # go once a Raye kernel is installed, raye-system stays
+    if grep -q '^Provides:' pkg/DEBIAN/control; then
+        sed -i 's/^Provides: .*/&, raye-kernel-image/' pkg/DEBIAN/control
+    else
+        sed -i '/^Package: /a Provides: raye-kernel-image' pkg/DEBIAN/control
+    fi
     dpkg-deb -b pkg "$out/$deb" >/dev/null
 done
 cp linux-headers-*-"$flavour"_*.deb "$out/" 2>/dev/null || true

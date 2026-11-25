@@ -1,0 +1,22 @@
+mm: thp: defrag "defer+madvise" by default
+
+/sys/kernel/mm/transparent_hugepage/defrag starts at defer+madvise
+instead of madvise. A program that asked for huge pages (madvise) still
+waits for one, as before; when one cannot be had right away for the
+others, kswapd and kcompactd are woken in the background instead of
+nobody, so later attempts succeed without making anything wait.
+
+From CachyOS (commit 99c7d3b3ffc8, "CACHY: Enable background reclaim of
+hugepages"), without the CONFIG_CACHY switch. GPL-2.0.
+
+--- a/mm/huge_memory.c
++++ b/mm/huge_memory.c
+@@ -63,7 +63,7 @@
+ #ifdef CONFIG_TRANSPARENT_HUGEPAGE_MADVISE
+ 	(1<<TRANSPARENT_HUGEPAGE_REQ_MADV_FLAG)|
+ #endif
+-	(1<<TRANSPARENT_HUGEPAGE_DEFRAG_REQ_MADV_FLAG)|
++	(1<<TRANSPARENT_HUGEPAGE_DEFRAG_KSWAPD_OR_MADV_FLAG)|
+ 	(1<<TRANSPARENT_HUGEPAGE_DEFRAG_KHUGEPAGED_FLAG)|
+ 	(1<<TRANSPARENT_HUGEPAGE_USE_ZERO_PAGE_FLAG);
+ 

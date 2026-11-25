@@ -1,0 +1,22 @@
+mm: compaction: no proactive compaction by default
+
+vm.compaction_proactiveness starts at 0 instead of 20: the kernel no
+longer compacts memory in the background on its own; compaction still
+happens on demand, when a large allocation needs it. Background
+compaction moves pages around while a game or the desktop is running.
+The sysctl still sets it back.
+
+From CachyOS (commit 360610559d54, "CACHY: Disable proactive compaction
+by default", Sultan Alsawaf), without the CONFIG_CACHY switch. GPL-2.0.
+
+--- a/mm/compaction.c
++++ b/mm/compaction.c
+@@ -1887,7 +1887,7 @@
+  * aggressively the kernel should compact memory in the
+  * background. It takes values in the range [0, 100].
+  */
+-static unsigned int __read_mostly sysctl_compaction_proactiveness = 20;
++static unsigned int __read_mostly sysctl_compaction_proactiveness;
+ static int sysctl_extfrag_threshold = 500;
+ static int __read_mostly sysctl_compact_memory;
+ 

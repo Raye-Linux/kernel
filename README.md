@@ -2,7 +2,9 @@
 
 Ubuntu's kernel, same version and configuration, with a few changes for
 desktops and laptops: the BORE scheduler, a build with Clang and ThinLTO
-(`docs/bore-clang.md`), and the Raye crash screen: when the kernel panics, the
+(`docs/bore-clang.md`), a short list of desktop defaults from CachyOS and
+XanMod (`docs/cachyos-xanmod-v1.md`), what Easy Anti-Cheat Linux v2 asks
+of a kernel (`docs/eac-v2.md`), and the Raye crash screen: when the kernel panics, the
 screen turns night violet and shows the Raye eye and a short message, in
 English and French, saying that Raye has to restart and that your files
 are safe.
@@ -10,6 +12,8 @@ are safe.
 - `patches/` the Raye patches
 - `config/` configuration fragments
 - `xanmod/` and `xanmod_lts.py` the desktop patch series Raye follows
+- `tools/eac-v2-check` the EAC Linux v2 check `build.sh` runs
+- `nvidia/` NVIDIA's modules built and signed for the Raye kernel
 - `art/` the crash screen picture
 - `docs/` what was measured, and why each change is in
 
@@ -17,7 +21,7 @@ are safe.
 
 As root, in an Ubuntu resolute system with deb-src enabled:
 
-    KEYS=/path/to/keys ./build.sh 7.0.0-43.43
+    KEYS=/path/to/keys ./build.sh 7.0.0-44.44
 
 It installs the Clang, LLD and LLVM version Ubuntu's source asks for.
 

@@ -1,0 +1,23 @@
+mm: lru_gen: protect the working set of the last 100 ms
+
+/sys/kernel/mm/lru_gen/min_ttl_ms starts at 100 (100 jiffies at
+1000 Hz) instead of 0. MGLRU then keeps the pages used in the last
+100 ms out of reclaim, and when memory is so short that only those
+are left, the out-of-memory killer acts instead of the desktop
+thrashing for minutes. Writing 0 there turns it off again.
+
+From CachyOS (commit 98978ed26646, "CACHY: mm: lru-gen: Protect the
+working set of the last 100 jiffies", Eric Naim), without the
+CONFIG_CACHY switch. GPL-2.0.
+
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -4153,7 +4153,7 @@
+ }
+ 
+ /* to protect the working set of the last N jiffies */
+-static unsigned long lru_gen_min_ttl __read_mostly;
++static unsigned long lru_gen_min_ttl __read_mostly = 100;
+ 
+ static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
+ {

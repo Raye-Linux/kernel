@@ -1,0 +1,35 @@
+ACPI: processor: skip the bus master check on AMD
+
+On AMD processors (seen on Strix Point and Strix Halo) the bus master
+check made on every entry into a deep idle state is costly: it burns
+CPU cycles and keeps power draw up, on laptops above all. The check is
+skipped there, as processor.bm_check_disable=1 would; pr->flags.bm_check
+stays set, so there is still no cache flush on C3 entry. Intel
+processors are not affected.
+
+From CachyOS (commits 352361a1cc01 and 6febf5851693, "ACPI: processor:
+Disable bus master check for AMD", Sultan Alsawaf and Eric Naim),
+squashed and moved to Ubuntu's 7.0.0-44.44 context. GPL-2.0.
+
+--- a/drivers/acpi/processor_idle.c
++++ b/drivers/acpi/processor_idle.c
+@@ -1427,6 +1427,19 @@
+ 	if (disabled_by_idle_boot_param())
+ 		return;
+ 
++#ifdef CONFIG_X86
++	/*
++	 * The bus master check on AMD is observed to be very costly and results
++	 * in not only increased power consumption, but also lots of CPU cycles
++	 * burned. Disable the actual bus master check while keeping
++	 * pr->flags.bm_check enabled so there's no cache flush upon C3 entry.
++	 */
++	if (!bm_check_disable && boot_cpu_data.x86_vendor == X86_VENDOR_AMD) {
++		bm_check_disable = true;
++		pr_info("Enabled processor.bm_check_disable for AMD cpuidle\n");
++	}
++#endif
++
+ 	if (!acpi_processor_get_power_info(pr))
+ 		pr->flags.power_setup_done = 1;
+ 

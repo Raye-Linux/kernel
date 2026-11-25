@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Checks a kernel .config against what Easy Anti-Cheat Linux v2 asks of
+the kernel (docs/eac-v2.md). build.sh runs it on every build, after the
+configuration step: a requirement that went missing stops the build.
+
+    tools/eac-v2-check path/to/.config
+
+Exit 0 when every requirement holds, 1 otherwise (each one missing is
+named on stderr). The boot line half (lockdown=integrity, kexec off,
+IOMMU without passthrough) is raye-base's and is checked on the running
+computer by raye-eac-status.
+"""
+import re
+import sys
+
+# requirement -> what the .config must say. A value of None: must not be =y/=m.
+REQUIRED = {
+    "signed modules": {
+        "CONFIG_MODULE_SIG": "y",
+        "CONFIG_MODULE_SIG_ALL": "y",
+    },
+    "Secure Boot (EFI stub, firmware keys)": {
+        "CONFIG_EFI_STUB": "y",
+        "CONFIG_LOAD_UEFI_KEYS": "y",
+        "CONFIG_INTEGRITY_PLATFORM_KEYRING": "y",
+    },
+    "TPM 2.0 built in": {
+        "CONFIG_TCG_TPM": "y",
+        "CONFIG_TCG_TIS": "y",
+        "CONFIG_TCG_CRB": "y",
+    },
+    "IOMMU on, no passthrough": {
+        "CONFIG_AMD_IOMMU": "y",
+        "CONFIG_INTEL_IOMMU": "y",
+        "CONFIG_INTEL_IOMMU_DEFAULT_ON": "y",
+        "CONFIG_IOMMU_DEFAULT_PASSTHROUGH": None,
+    },
+    "lockdown LSM": {
+        "CONFIG_SECURITY_LOCKDOWN_LSM": "y",
+        "CONFIG_SECURITY_LOCKDOWN_LSM_EARLY": "y",
+        "CONFIG_LOCK_DOWN_IN_SECURE_BOOT": "y",
+    },
+    "kexec can be turned off, and only signed images": {
+        "CONFIG_KEXEC_SIG": "y",
+    },
+    "BPF LSM": {
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_LSM": "y",
+    },
+}
+# the LSMs that must be in CONFIG_LSM (the list the kernel starts)
+LSM_NEEDED = ("lockdown", "bpf")
+
+
+def read_config(path):
+    values = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r'^(CONFIG_[A-Za-z0-9_]+)=(.*)$', line.rstrip("\n"))
+            if m:
+                values[m.group(1)] = m.group(2)
+    return values
+
+
+def problems(values):
+    out = []
+    for what, options in REQUIRED.items():
+        for opt, want in options.items():
+            have = values.get(opt)
+            if want is None:
+                if have in ("y", "m"):
+                    out.append(f"{what}: {opt} must be off, is {have}")
+            elif have != want:
+                out.append(f"{what}: {opt} must be {want}, is {have or 'not set'}")
+    lsm = values.get("CONFIG_LSM", "").strip('"').split(",")
+    for name in LSM_NEEDED:
+        if name not in lsm:
+            out.append(f"active LSMs: {name} missing from CONFIG_LSM ({','.join(lsm)})")
+    return out
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    found = problems(read_config(argv[1]))
+    for p in found:
+        print(f"eac-v2-check: {p}", file=sys.stderr)
+    if not found:
+        print("eac-v2-check: the kernel configuration meets EAC Linux v2")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
