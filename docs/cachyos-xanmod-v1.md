@@ -31,7 +31,7 @@ replaces all of it while a game runs.
 | `0013` no proactive compaction | CachyOS 360610559d54 (Sultan Alsawaf) | `vm.compaction_proactiveness` 20 -> 0 |
 | `0014` no watermark boosting | CachyOS c21d3834d324 (Sultan Alsawaf) | `vm.watermark_boost_factor` 15000 -> 0 |
 | `0015` THP defrag defer+madvise | CachyOS 99c7d3b3ffc8 | `transparent_hugepage/defrag` madvise -> defer+madvise |
-| `0016` MGLRU protects the last 100 ms | CachyOS 98978ed26646 (Eric Naim) | `lru_gen/min_ttl_ms` 0 -> 100 |
+| `0016` MGLRU protects the last 100 ms | CachyOS 98978ed26646 (Eric Naim) | `lru_gen/min_ttl_ms` 0 -> 100 from the first instant; raye-base's `raye-mglru.conf` then sets 1000 on an installed Raye (measured in a VM: 1000) |
 | `0017` no bus master check on AMD | CachyOS 352361a1cc01 + 6febf5851693 (Sultan Alsawaf, Eric Naim) | AMD idle power, as `processor.bm_check_disable=1` |
 | `0018` v4l2loopback in the tree | CachyOS 93ff52708be5 (Peter Jung; v4l2loopback by its authors) | OBS virtual camera, signed with the kernel |
 
