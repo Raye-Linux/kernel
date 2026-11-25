@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Checks that a kernel .config builds for the plain x86-64 baseline
+(level 1: SSE2, no SSE4, no AVX), so the Raye kernel starts on every
+64-bit PC Ubuntu's own kernel starts on, a Core 2 Duo included.
+build.sh runs it on every build, after the configuration step.
+
+    tools/x86-64-baseline-check path/to/.config
+
+Exit 0 when nothing asks the compiler for a newer processor, 1 otherwise
+(each option is named on stderr). The kernel picks faster code for newer
+processors itself, at boot; a build-time -march would make that code the
+only code, and the kernel would stop at the first instruction an older
+processor lacks, before anything is on the screen.
+"""
+import re
+import sys
+
+# options that raise the processor the whole kernel is built for:
+# upstream's -march=native (7.0), and the ISA-level and processor-family
+# choices that the CachyOS and XanMod trees add
+REFUSED = re.compile(
+    r"^(CONFIG_X86_NATIVE_CPU"
+    r"|CONFIG_X86_64_VERSION"
+    r"|CONFIG_GENERIC_CPU[2-4]"
+    r"|CONFIG_MNATIVE\w*"
+    r"|CONFIG_M(ZEN\d*|K8SSE3|K10|BARCELONA|BOBCAT|JAGUAR|BULLDOZER|PILEDRIVER|STEAMROLLER|EXCAVATOR"
+    r"|NEHALEM|WESTMERE|SILVERMONT|GOLDMONT\w*|SANDYBRIDGE|IVYBRIDGE|HASWELL|BROADWELL|SKYLAKE\w*"
+    r"|CANNONLAKE|ICELAKE\w*|CASCADELAKE|COOPERLAKE|TIGERLAKE|SAPPHIRERAPIDS|ROCKETLAKE|ALDERLAKE"
+    r"|RAPTORLAKE|METEORLAKE|EMERALDRAPIDS|ARROWLAKE|LUNARLAKE|PANTHERLAKE|CORE2|ATOM|PSC))="
+    r"(.*)$")
+
+
+def problems(text):
+    found = []
+    family = None
+    for line in text.splitlines():
+        m = REFUSED.match(line)
+        if m:
+            name, value = m.group(1), m.group(3)
+            # level 1 is the baseline itself
+            if name == "CONFIG_X86_64_VERSION" and value.strip('"') == "1":
+                continue
+            if value in ("y", "m") or name == "CONFIG_X86_64_VERSION":
+                found.append("%s=%s asks for a newer processor than x86-64 level 1" % (name, value))
+        if line.startswith("CONFIG_X86_MINIMUM_CPU_FAMILY="):
+            family = line.split("=", 1)[1]
+    if family is None:
+        found.append("CONFIG_X86_MINIMUM_CPU_FAMILY is missing: not an x86-64 .config")
+    elif family != "64":
+        found.append("CONFIG_X86_MINIMUM_CPU_FAMILY=%s, the x86-64 baseline is 64" % family)
+    return found
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: x86-64-baseline-check <.config>", file=sys.stderr)
+        return 2
+    try:
+        with open(argv[1], encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError as e:
+        print("x86-64-baseline-check: %s" % e, file=sys.stderr)
+        return 2
+    found = problems(text)
+    for p in found:
+        print("x86-64 baseline: " + p, file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
