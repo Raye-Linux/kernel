@@ -91,7 +91,7 @@ Section: kernel
 Priority: optional
 Maintainer: Raye Linux <contact@rayelinux.com>
 Depends: linux-image-$rel, nvidia-kernel-common-$major (>= $upstream)
-Provides: linux-modules-nvidia-$branch-raye
+Provides: nvidia-dkms-$branch (= $nvver), nvidia-prebuilt-kernel
 Description: NVIDIA $upstream kernel modules for the Raye kernel $rel
  NVIDIA's $branch kernel modules built for the Raye kernel $rel and
  signed with the Raye module key, so they load with Secure Boot on and

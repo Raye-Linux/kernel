@@ -14,6 +14,8 @@ are safe.
 - `xanmod/` and `xanmod_lts.py` the desktop patch series Raye follows
 - `tools/eac-v2-check` the EAC Linux v2 check `build.sh` runs
 - `nvidia/` NVIDIA's modules built and signed for the Raye kernel
+- `meta/` the archive packages that follow the newest Raye kernel (`linux-raye`,
+  `linux-image-raye`, `linux-modules-nvidia-<branch>-raye`)
 - `art/` the crash screen picture
 - `docs/` what was measured, and why each change is in
 
