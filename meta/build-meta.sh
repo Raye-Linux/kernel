@@ -6,6 +6,8 @@
 #   linux-image-raye                    linux-image-<release>
 #   linux-headers-raye                  linux-headers-<release>
 #   linux-modules-nvidia-<branch>-raye  NVIDIA's <branch> modules for it
+#   linux-modules-<name>-raye           an out-of-tree driver for it
+#                                       (oot/build-oot-module.sh)
 #
 # A kernel update is a new build of these: apt sees new dependencies and
 # installs the new kernel next to the one in use (each build has a release
@@ -18,7 +20,7 @@
 # a newer driver from Ubuntu until Raye has built the modules for it.
 #
 #   meta/build-meta.sh <out> <linux-image-<rel>.deb> <linux-headers-<rel>.deb> \
-#       [linux-modules-nvidia-<branch>-<rel>.deb ...]
+#       [linux-modules-nvidia-<branch>-<rel>.deb | linux-modules-<name>-<rel>.deb ...]
 set -eu
 out=${1:?"usage: build-meta.sh <out> <image.deb> <headers.deb> [nvidia modules .deb ...]"}
 image=${2:?"linux-image-<release>.deb"}
@@ -71,7 +73,18 @@ for nv in "$@"; do
     npkg=$(dpkg-deb -f "$nv" Package)
     case $npkg in
         linux-modules-nvidia-*-"$rel") branch=${npkg#linux-modules-nvidia-}; branch=${branch%-"$rel"} ;;
-        *) die "$nv is not NVIDIA's modules for $rel ($npkg)" ;;
+        linux-modules-*-"$rel")
+            # an out-of-tree driver: its metapackage follows the newest
+            # kernel and stands in for the DKMS source it was built from
+            name=${npkg#linux-modules-}; name=${name%-"$rel"}
+            opkgver=$(dpkg-deb -f "$nv" Version)       # 6.30.223.271-29ubuntu1+raye1
+            over=${opkgver%+raye*}
+            provides=$(dpkg-deb -f "$nv" Provides)
+            [ -n "$provides" ] || die "$nv provides no DKMS source"
+            meta "linux-modules-$name-raye" "$kver+${over%%-*}" "$npkg (= $opkgver)" \
+                "$name kernel modules for the newest Raye kernel" "Provides: $provides"
+            continue ;;
+        *) die "$nv is not kernel modules for $rel ($npkg)" ;;
     esac
     nvpkgver=$(dpkg-deb -f "$nv" Version)          # 580.178.04-0ubuntu0.26.04.1+raye1
     nvver=${nvpkgver%+raye*}                         # the driver version it was built from
