@@ -191,6 +191,8 @@ grep -qxF "CONFIG_LOGO_LINUX_MONO_FILE=\"$logo_file\"" .config ||
 [ -z "$missing" ] || die "the configuration did not take: $missing"
 # what Easy Anti-Cheat Linux v2 asks of the kernel (docs/eac-v2.md)
 "$here/tools/eac-v2-check" .config || die "the configuration does not meet EAC Linux v2"
+# old PCs: the plain x86-64 baseline, a Core 2 Duo included (no -march)
+"$here/tools/x86-64-baseline-check" .config || die "the configuration needs a newer processor than x86-64 level 1"
 
 say "Building (this takes a while)"
 rm -f "$work"/linux-image-*-"$flavour"_*.deb "$work"/linux-image-*-"$flavour"-dbg_*.deb \
