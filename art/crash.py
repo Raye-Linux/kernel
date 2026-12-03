@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 #
-# The picture of the crash screen: the Raye eye and the two sentences,
-# in English and in French, set in Inter. The kernel draws it in one
-# colour (the crash screen foreground) on the night violet background,
-# so it is a 1-bit image, a plain PBM the kernel's logo tool reads.
+# Render the crash screen in Inter, with two sizes per language.
+# The plain 1-bit PBMs are read by the kernel's logo tool.
 #
-# Run it by hand when the words or the eye change, and commit the
-# result:
+#   art/crash.py                    writes all crash PBMs
+#   art/crash.py --preview x.png    also writes x-<lang>.png at 1:1
+#   art/crash.py --check            fails if any committed file is stale
 #
-#   art/crash.py                    writes assets/raye-crash.pbm
-#   art/crash.py --preview x.png    also a colour preview at 1:1
-#   art/crash.py --check            fails if the committed file is stale
-#
-# Needs python3-pil and fonts-inter, and the theme repo next to this one
-# for the eye (../theme/assets/logo/raye-eye.png).
+# Needs python3-pil, Inter, and the theme repo next to this one for the
+# logo (../theme/assets/logo/raye-logo.png). RAYE_FONTS can point to a
+# directory with InterVariable.ttf or the two static Inter faces.
 #
 # No antialiasing on a 1-bit screen, so the text is rendered with
 # FreeType's monochrome hinting at its real size, never scaled.
@@ -26,8 +22,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-DEFAULT_EYE = os.path.normpath(
-    os.path.join(REPO, "..", "theme", "assets", "logo", "raye-eye.png"))
+DEFAULT_LOGO = os.path.normpath(
+    os.path.join(REPO, "..", "theme", "assets", "logo", "raye-logo.png"))
 DEFAULT_OUT = os.path.join(REPO, "assets", "raye-crash.pbm")
 
 FONT_DIRS = [
@@ -40,35 +36,59 @@ BACKGROUND = (0x2a, 0x10, 0x52)
 FOREGROUND = (0xf3, 0xea, 0xff)
 
 WIDTH = 760          # fits 1024x768 with room on both sides
-MARGIN = 24
-EYE_WIDTH = 240
-EYE_THRESHOLD = 90   # luminance over black: the rim and the iris stay
-EYE_GAP = 28         # eye to the first sentence
+LOGO_WIDTH = 120
+SMALL_SCALE = 0.6
+LOGO_GAP = 28         # logo to the first sentence
 LINE_GAP = 8         # a sentence to the line under it
-BLOCK_GAP = 24       # English to French
 
 STYLES = {
     "title": ("Inter-Medium", 28),
     "body": ("Inter-Regular", 20),
 }
 
-LINES = [
-    ("Raye ran into a problem and needs to restart.", "title"),
-    ("Your files are safe. It restarts by itself.", "body"),
-    ("Raye a rencontré un problème et doit redémarrer.", "title"),
-    ("Vos fichiers sont en sécurité. L'ordinateur redémarre tout seul.",
-     "body"),
-]
+MESSAGES = {
+    "en": (
+        "Raye ran into a problem and needs to restart.",
+        "Your files are safe. It restarts by itself.",
+    ),
+    "fr": (
+        "Raye a rencontré un problème et doit redémarrer.",
+        "Vos fichiers sont en sécurité. L'ordinateur redémarre tout seul.",
+    ),
+    "es": (
+        "Raye tuvo un problema y necesita reiniciarse.",
+        "Tus archivos están a salvo. Se reinicia solo.",
+    ),
+    "de": (
+        "Raye hat ein Problem festgestellt und muss neu starten.",
+        "Deine Dateien sind sicher. Der PC startet von selbst neu.",
+    ),
+    "pt": (
+        "O Raye encontrou um problema e precisa reiniciar.",
+        "Seus arquivos estão seguros. Ele reinicia sozinho.",
+    ),
+    "it": (
+        "Raye ha riscontrato un problema e deve riavviarsi.",
+        "I tuoi file sono al sicuro. Si riavvia da solo.",
+    ),
+}
 
 
-def find_fonts():
+def find_fonts(scale=1):
     """The two Inter faces, as {style: FreeTypeFont}."""
     dirs = list(FONT_DIRS)
     if os.environ.get("RAYE_FONTS"):
         dirs.insert(0, os.environ["RAYE_FONTS"])
     fonts = {}
     for style, (name, size) in STYLES.items():
+        size = round(size * scale)
         for d in dirs:
+            variable = os.path.join(d, "InterVariable.ttf")
+            if os.path.exists(variable):
+                font = ImageFont.truetype(variable, size)
+                font.set_variation_by_axes([14, 500 if style == "title" else 400])
+                fonts[style] = font
+                break
             for ext in (".otf", ".ttf"):
                 path = os.path.join(d, name + ext)
                 if os.path.exists(path):
@@ -94,68 +114,43 @@ def text_box(text, font):
         (0, 0), text, font=font, anchor="ls")
 
 
-def text_width(text, font):
-    left, _, right, _ = text_box(text, font)
-    return right - left
+def logo_mask(path, width):
+    """Crop the transparent margin and turn the logo alpha into a 1-bit mask."""
+    with Image.open(path) as src:
+        alpha = src.convert("RGBA").getchannel("A")
+    box = alpha.point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if box is None:
+        raise ValueError(f"{path} has no visible logo")
+    alpha = alpha.crop(box)
+    height = round(alpha.height * width / alpha.width)
+    alpha = alpha.resize((width, height), Image.Resampling.LANCZOS)
+    return alpha.point(lambda v: 255 if v >= 128 else 0, mode="1")
 
 
-def _almond_columns(alpha):
-    """Columns of the eye itself: the first run of painted columns.
-    The scanline trails start after a gap, to the right."""
-    w, h = alpha.size
-    painted = [alpha.crop((x, 0, x + 1, h)).getbbox() is not None
-               for x in range(w)]
-    start = painted.index(True)
-    end = start
-    while end < w and painted[end]:
-        end += 1
-    return start, end
+def render(logo_path=DEFAULT_LOGO, scale=1, lang="en"):
+    """The whole 1-bit picture with Inter rendered at the target size."""
+    fonts = find_fonts(scale)
+    width = round(WIDTH * scale)
+    logo = logo_mask(logo_path, round(LOGO_WIDTH * scale))
 
-
-def eye_mask(path, width):
-    """The eye as a 1-bit mask `width` pixels wide: on where the logo is
-    light (rim, iris, highlights), off on the dark inside and the pupil."""
-    src = Image.open(path).convert("RGBA")
-    alpha = src.getchannel("A").point(lambda v: 255 if v > 8 else 0)
-    x0, x1 = _almond_columns(alpha)
-    _, y0, _, y1 = alpha.crop((x0, 0, x1, src.height)).getbbox()
-
-    over_black = Image.new("RGBA", src.size, (0, 0, 0, 255))
-    over_black.alpha_composite(src)
-    lum = over_black.convert("L").crop((x0, y0, x1, y1))
-
-    height = round(lum.height * width / lum.width)
-    small = lum.resize((width, height), Image.LANCZOS)
-    return small.point(lambda v: 255 if v >= EYE_THRESHOLD else 0).convert("1")
-
-
-def render(eye_path=DEFAULT_EYE):
-    """The whole picture, 1-bit, WIDTH wide, cropped to its content."""
-    fonts = find_fonts()
-    eye = eye_mask(eye_path, EYE_WIDTH)
-
-    canvas = Image.new("1", (WIDTH, 600), 0)
-    canvas.paste(1, ((WIDTH - eye.width) // 2, 0), eye)
+    canvas = Image.new("1", (width, round(600 * scale)), 0)
+    canvas.paste(1, ((width - logo.width) // 2, 0), logo)
     d = _mono_draw(canvas)
 
-    y = eye.height + EYE_GAP
-    previous = None
-    for text, style in LINES:
+    y = logo.height + round(LOGO_GAP * scale)
+    for text, style in zip(MESSAGES[lang], STYLES):
         font = fonts[style]
         ascent, descent = font.getmetrics()
-        if previous == "body" and style == "title":
-            y += BLOCK_GAP
-        elif previous is not None:
-            y += LINE_GAP
         baseline = y + ascent
         left, _, right, _ = text_box(text, font)
-        x = (WIDTH - (right - left)) // 2 - left
+        if right - left > width:
+            raise ValueError(f"{lang} {style} does not fit at width {width}")
+        x = (width - (right - left)) // 2 - left
         d.text((x, baseline), text, font=font, fill=1, anchor="ls")
-        y = baseline + descent
-        previous = style
+        y = baseline + descent + round(LINE_GAP * scale)
 
     bottom = canvas.getbbox()[3]
-    return canvas.crop((0, 0, WIDTH, bottom))
+    return canvas.crop((0, 0, width, bottom))
 
 
 def to_pbm(img):
@@ -184,38 +179,51 @@ def preview(img):
     return out
 
 
+def with_suffix(path, suffix):
+    stem, ext = os.path.splitext(path)
+    return stem + suffix + ext
+
+
+def picture_paths(path, lang):
+    large = path if lang == "en" else with_suffix(path, "-" + lang)
+    return large, with_suffix(large, "-small")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--eye", default=DEFAULT_EYE, help="the Raye eye PNG")
-    p.add_argument("--out", default=DEFAULT_OUT, help="the PBM to write")
-    p.add_argument("--preview", help="also write a colour preview PNG")
+    p.add_argument("--logo", "--eye", default=DEFAULT_LOGO, help="the Raye logo PNG")
+    p.add_argument("--out", default=DEFAULT_OUT, help="the English large PBM path")
+    p.add_argument("--preview", help="base path for the large colour previews")
     p.add_argument("--check", action="store_true",
-                   help="only compare with --out, exit 1 if it differs")
+                   help="compare all PBMs and exit 1 if any differs")
     args = p.parse_args(argv)
 
-    img = render(args.eye)
-    data = to_pbm(img)
-    if args.check:
-        try:
-            with open(args.out, "rb") as f:
-                same = f.read() == data
-        except FileNotFoundError:
-            same = False
-        if not same:
-            print(f"{args.out} is out of date, run art/crash.py",
-                  file=sys.stderr)
-            return 1
-        return 0
+    stale = False
+    for lang in MESSAGES:
+        paths = picture_paths(args.out, lang)
+        for scale, out in zip((1, SMALL_SCALE), paths):
+            img = render(args.logo, scale, lang)
+            data = to_pbm(img)
+            if args.check:
+                try:
+                    with open(out, "rb") as f:
+                        same = f.read() == data
+                except FileNotFoundError:
+                    same = False
+                if not same:
+                    print(f"{out} is out of date, run art/crash.py", file=sys.stderr)
+                    stale = True
+                continue
 
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-    tmp = args.out + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, args.out)
-    if args.preview:
-        preview(img).save(args.preview)
-    print(f"{args.out}: {img.width}x{img.height}")
-    return 0
+            os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+            tmp = out + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, out)
+            if args.preview and scale == 1:
+                preview(img).save(with_suffix(args.preview, "-" + lang))
+            print(f"{out}: {img.width}x{img.height}")
+    return int(stale)
 
 
 if __name__ == "__main__":

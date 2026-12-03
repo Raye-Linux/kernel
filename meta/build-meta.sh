@@ -22,6 +22,7 @@
 #   meta/build-meta.sh <out> <linux-image-<rel>.deb> <linux-headers-<rel>.deb> \
 #       [linux-modules-nvidia-<branch>-<rel>.deb | linux-modules-<name>-<rel>.deb ...]
 set -eu
+here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?"usage: build-meta.sh <out> <image.deb> <headers.deb> [nvidia modules .deb ...]"}
 image=${2:?"linux-image-<release>.deb"}
 headers=${3:?"linux-headers-<release>.deb"}
@@ -60,6 +61,20 @@ meta() {
         echo " updates bring each new Raye kernel in next to the one in use."
     } > "$root/DEBIAN/control"
     printf 'Raye Linux metapackage. See /usr/share/doc/linux-raye.\n' > "$root/usr/share/doc/$p/README"
+    # One package owns the GRUB setting even with several images installed.
+    if [ "$p" = linux-image-raye ]; then
+        cfg=/etc/default/grub.d/63-raye-crash-lang.cfg
+        install -D -m 644 "$here/63-raye-crash-lang.cfg" "$root$cfg"
+        printf '%s\n' "$cfg" > "$root/DEBIAN/conffiles"
+        cat > "$root/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && command -v update-grub >/dev/null 2>&1; then
+    update-grub
+fi
+EOF
+        chmod 755 "$root/DEBIAN/postinst"
+    fi
     dpkg-deb --root-owner-group -b "$root" "$out/${p}_${v}_amd64.deb" >/dev/null
     echo "$out/${p}_${v}_amd64.deb"
 }

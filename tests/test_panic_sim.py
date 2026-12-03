@@ -10,15 +10,14 @@
 import os
 import shutil
 import subprocess
-import sys
 
 import pytest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
-RUN = os.path.join(HERE, "panic-sim", "run.sh")
-PICTURE = os.path.join(REPO, "assets", "raye-crash.pbm")
 from conftest import HOW, kernel_tree
+from test_crash import PICTURES, parse_pbm
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUN = os.path.join(HERE, "panic-sim", "run.sh")
 
 TREE = kernel_tree()
 
@@ -28,8 +27,6 @@ DIM = (0xb9, 0xa8, 0xd6)
 
 pytestmark = pytest.mark.skipif(
     not TREE or not shutil.which("gcc"), reason=HOW + " (and gcc)")
-
-sys.path.insert(0, os.path.join(REPO, "art"))
 
 
 def read_ppm(path):
@@ -48,14 +45,15 @@ def pixel(px, w, x, y):
     return tuple(px[i:i + 3])
 
 
-def picture_rows():
-    from test_crash import parse_pbm  # noqa: E402 (art/ is on the path)
-    with open(PICTURE, "rb") as f:
-        return parse_pbm(f.read())
+def picture_rows(index, lang="en"):
+    return parse_pbm(PICTURES[lang][index].read_bytes())
 
 
-def draw(tmp_path, sizes, description=None):
+def draw(tmp_path, sizes, description=None, lang=None):
     env = dict(os.environ)
+    env.pop("RAYE_LANG", None)
+    if lang is not None:
+        env["RAYE_LANG"] = lang
     if description is not None:
         env["DESCRIPTION"] = description
     subprocess.run([RUN, TREE, str(tmp_path)] + sizes, check=True, env=env,
@@ -87,13 +85,15 @@ def find_picture(px, w, h, pw, ph, rows):
     return None
 
 
-@pytest.mark.parametrize("size", ["1024x768", "1280x800", "1920x1080",
-                                  "800x600"])
+@pytest.mark.parametrize(("size", "index"), [
+    ("1024x768", 0), ("1280x800", 0), ("1920x1080", 0), ("800x600", 0),
+    ("640x480", 1), ("760x280", 1),
+])
 def test_picture_is_drawn_centred_with_the_small_print_under_it(
-        tmp_path, size):
+        tmp_path, size, index):
     draw(tmp_path, [size])
     w, h, px = read_ppm(tmp_path / f"{size}.ppm")
-    pw, ph, rows = picture_rows()
+    pw, ph, rows = picture_rows(index)
 
     colours = {pixel(px, w, x, y) for y in range(0, h, 3)
                for x in range(0, w, 3)}
@@ -112,15 +112,16 @@ def test_picture_is_drawn_centred_with_the_small_print_under_it(
     assert DIM in under and FG not in under
 
 
-@pytest.mark.parametrize("size", ["640x480", "1920x1080:nologo"])
+@pytest.mark.parametrize("size", ["440x320", "760x200", "1920x1080:nologo"])
 def test_without_room_the_sentences_are_drawn_in_the_console_font(
         tmp_path, size):
     draw(tmp_path, [size])
     name = size.replace(":", "-")
     w, h, px = read_ppm(tmp_path / f"{name}.ppm")
-    pw, ph, rows = picture_rows()
-    if pw <= w and ph <= h:
-        assert find_picture(px, w, h, pw, ph, rows) is None
+    for index in range(len(PICTURES["en"])):
+        pw, ph, rows = picture_rows(index)
+        if pw <= w and ph <= h:
+            assert find_picture(px, w, h, pw, ph, rows) is None
     colours = {pixel(px, w, x, y) for y in range(h) for x in range(w)}
     assert colours == {BG, FG, DIM}
     top, bottom = ink_rows(px, w, h)
@@ -145,3 +146,16 @@ def test_stop_code_line_is_drawn(tmp_path):
     draw(tmp_path, ["1024x768"], description="sysrq triggered crash")
     b = read_ppm(tmp_path / "1024x768.ppm")[2]
     assert a != b
+
+
+@pytest.mark.parametrize(("param", "lang"), [
+    ("fr", "fr"), ("es", "es"), ("de", "de"),
+    ("pt", "pt"), ("it", "it"), ("xx", "en"),
+])
+def test_boot_language_selects_both_picture_sizes(tmp_path, param, lang):
+    sizes = ["1024x768", "640x480"]
+    draw(tmp_path, sizes, lang=param)
+    for index, size in enumerate(sizes):
+        w, h, px = read_ppm(tmp_path / f"{size}.ppm")
+        pw, ph, rows = picture_rows(index, lang)
+        assert find_picture(px, w, h, pw, ph, rows) is not None

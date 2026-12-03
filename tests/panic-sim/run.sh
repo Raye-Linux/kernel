@@ -9,7 +9,7 @@
 # The kernel tree is a linux source, patched by build.sh or not (the
 # Raye patch is then applied to a copy). Needs gcc with ASan/UBSan.
 # Writes <out dir>/<W>x<H>[-nologo].ppm. DESCRIPTION sets the panic
-# description (default "sysrq triggered crash").
+# description (default "sysrq triggered crash"). RAYE_LANG sets raye.lang.
 
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,13 +26,14 @@ mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# a copy of the two patched files, patched here if the tree is not
+# a copy of the patched files, patched here if the tree is not
 src=$tmp/src
-mkdir -p "$src/drivers/gpu/drm" "$src/drivers/video/fbdev/core"
+mkdir -p "$src/drivers/gpu/drm" "$src/drivers/video/fbdev/core" "$src/drivers/video/logo"
 cp "$tree/drivers/gpu/drm/drm_panic.c" "$src/drivers/gpu/drm/"
 cp "$tree/drivers/video/fbdev/core/fb_logo.c" "$src/drivers/video/fbdev/core/"
+cp "$tree/drivers/video/logo/Makefile" "$src/drivers/video/logo/"
 if ! patch -d "$src" -p1 -R --dry-run --silent < "$patchfile" >/dev/null 2>&1; then
-    patch -d "$src" -p1 --silent < "$patchfile"
+    patch -d "$src" -p1 --fuzz=0 --forward --batch --silent < "$patchfile"
 fi
 
 # the drawing half: up to draw_panic_screen_user(), and the stop code
@@ -59,16 +60,26 @@ cp "$tree/include/linux/font.h" "$tree/include/linux/linux_logo.h" "$b/inc/linux
 cp "$tree/drivers/gpu/drm/drm_draw_internal.h" "$b/"
 cp "$tree/lib/fonts/font_8x16.c" "$tree/lib/fonts/font_ter16x32.c" "$b/"
 
-# the picture, through the kernel's own logo tool
+# the pictures, through the kernel's own logo tool
 gcc -O1 -o "$b/pnmtologo" "$tree/drivers/video/logo/pnmtologo.c"
 "$b/pnmtologo" -t mono -n logo_linux_mono -o "$b/logo_linux_mono.c" "$picture"
+for lang in en fr es de pt it; do
+    base=$repo/assets/raye-crash
+    if [ "$lang" != en ]; then
+        base=$base-$lang
+        name=logo_raye_${lang}_mono
+        "$b/pnmtologo" -t mono -n "$name" -o "$b/$name.c" "$base.pbm"
+    fi
+    name=logo_raye_${lang}_small_mono
+    "$b/pnmtologo" -t mono -n "$name" -o "$b/$name.c" "$base-small.pbm"
+done
 
 # the kernel builds with unsigned char: code page 437 bytes index the font
 cflags="-std=gnu11 -funsigned-char -O1 -g -Wall -Wno-unused-function
         -fsanitize=address,undefined -fno-sanitize-recover=all -I$b/inc -I$b"
 # shellcheck disable=SC2086
 gcc $cflags -o "$b/sim" "$here/sim.c" "$b/font_8x16.c" "$b/font_ter16x32.c" \
-    "$b/logo_linux_mono.c"
+    "$b/logo_linux_mono.c" "$b"/logo_raye_*.c
 
 for size in "$@"; do
     wh=${size%%:*}

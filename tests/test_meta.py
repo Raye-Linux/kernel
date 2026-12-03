@@ -109,3 +109,32 @@ def test_the_per_kernel_nvidia_package_also_stands_in_for_dkms():
     assert "Provides: nvidia-dkms-$branch (= $nvver), nvidia-prebuilt-kernel" in s
     # its old virtual name is now the metapackage's real name
     assert "Provides: linux-modules-nvidia-$branch-raye" not in s
+
+
+@pytest.mark.parametrize(("locale", "lang"), [
+    ('LANG="fr_CA.UTF-8"\n', "fr"),
+    ("LANG=de_DE.UTF-8\n", "de"),
+    ("LANG=C.UTF-8\n", "en"),
+    (None, "en"),
+])
+def test_image_metapackage_sets_crash_language(built, tmp_path, locale, lang):
+    root = tmp_path / "pkg"
+    subprocess.run(["dpkg-deb", "-R", built["linux-image-raye"], str(root)],
+                   check=True)
+    cfg = "/etc/default/grub.d/63-raye-crash-lang.cfg"
+    assert (root / "DEBIAN" / "conffiles").read_text().splitlines() == [cfg]
+    snippet = (root / cfg.lstrip("/")).read_text()
+    locale_file = tmp_path / "locale"
+    if locale is not None:
+        locale_file.write_text(locale)
+    # Redirect the system locale path so the test can run without root.
+    injected = tmp_path / "test.cfg"
+    injected.write_text(snippet.replace("/etc/default/locale", '"$2"'))
+    result = subprocess.run(
+        ["sh", "-eu", "-c",
+         'LANG=it_IT.UTF-8; GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"; '
+         '. "$1"; printf "%s" "$GRUB_CMDLINE_LINUX_DEFAULT"',
+         "sh", str(injected), str(locale_file)],
+        check=True, capture_output=True, text=True,
+    )
+    assert result.stdout == f"quiet splash raye.lang={lang}"

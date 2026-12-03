@@ -14,16 +14,15 @@
 #include <linux/linux_logo.h>
 
 #define CONFIG_LOGO 1
+#define CONFIG_LOGO_LINUX_MONO 1
 #define CONFIG_DRM_PANIC_FOREGROUND_COLOR 0xf3eaff
 #define CONFIG_DRM_PANIC_BACKGROUND_COLOR 0x2a1052
 
 #include "drm_panic_cut.c"
 
-static bool with_logo = true;
-
 const struct linux_logo *fb_find_logo(int depth)
 {
-	return with_logo && depth >= 1 ? &logo_linux_mono : NULL;
+	return depth >= 1 ? &logo_linux_mono : NULL;
 }
 
 const struct font_desc *find_font(const char *name)
@@ -84,6 +83,8 @@ int main(int argc, char **argv)
 	};
 	struct drm_scanout_buffer sb = { .format = &xrgb, .set_pixel = put };
 	const char *description = "sysrq triggered crash\n";
+	char *lang = getenv("RAYE_LANG");
+	bool with_logo = argc <= 4 || strcmp(argv[4], "nologo");
 	size_t i, n;
 	FILE *f;
 
@@ -95,8 +96,6 @@ int main(int argc, char **argv)
 	sb.height = (unsigned int)atoi(argv[2]);
 	if (!sb.width || !sb.height || sb.width > 8192 || sb.height > 8192)
 		return 2;
-	if (argc > 4 && !strcmp(argv[4], "nologo"))
-		with_logo = false;
 	if (argc > 5)
 		description = argv[5];
 
@@ -108,7 +107,9 @@ int main(int argc, char **argv)
 	for (i = 0; i < n; i++)
 		screen[i] = 0x00ff00;
 
-	if (drm_panic_setup_logo())
+	if (lang)
+		drm_panic_setup_lang(lang);
+	if (with_logo && drm_panic_setup_logo())
 		return 1;
 	drm_panic_set_description(description);
 	draw_panic_screen_user(&sb);

@@ -5,9 +5,11 @@ desktops and laptops: the BORE scheduler, a build with Clang and ThinLTO
 (`docs/bore-clang.md`), a short list of desktop defaults from CachyOS and
 XanMod (`docs/cachyos-xanmod-v1.md`), what Easy Anti-Cheat Linux v2 asks
 of a kernel (`docs/eac-v2.md`), and the Raye crash screen: when the kernel panics, the
-screen turns night violet and shows the Raye eye and a short message, in
-English and French, saying that Raye has to restart and that your files
-are safe.
+screen turns night violet and shows the Raye logo and a short message in
+the system language. The `linux-image-raye` metapackage installs a GRUB
+snippet that reads `LANG` from `/etc/default/locale` when GRUB regenerates
+its menu. The kernel uses `raye.lang=` to select English, French, Spanish,
+German, Portuguese or Italian, with English as the default.
 
 - `patches/` the Raye patches
 - `config/` configuration fragments
@@ -16,7 +18,7 @@ are safe.
 - `nvidia/` NVIDIA's modules built and signed for the Raye kernel
 - `meta/` the archive packages that follow the newest Raye kernel (`linux-raye`,
   `linux-image-raye`, `linux-modules-nvidia-<branch>-raye`)
-- `art/` the crash screen picture
+- `art/` the crash screen picture generator
 - `docs/` what was measured, and why each change is in
 
 ## Build
@@ -32,7 +34,7 @@ repository.
 
 ## Test
 
-    python3 -m pytest art/
+    python3 -m pytest tests/test_crash.py
     ./fetch-sources.sh 7.0.0-42.42     # a few small files from the kernel source
     python3 -m pytest tests/
 

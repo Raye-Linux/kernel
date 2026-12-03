@@ -26,7 +26,8 @@
 # it when the kernel changes on the same Ubuntu version, or apt sees
 # nothing new to install. 1 was the GCC build without BORE, 3 the first
 # with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number),
-# 4 the V1 kernel: CachyOS and XanMod patches, new Raye keys, EAC v2 checks.
+# 4 the V1 kernel: CachyOS and XanMod patches, new Raye keys, EAC v2 checks,
+# 5 localized crash screens.
 #
 # Output: ./out/*.deb
 
@@ -37,7 +38,7 @@ keys=${KEYS:?"KEYS: folder with the raye-mok and raye-boot key pairs"}
 jobs=${JOBS:-$(nproc)}
 work=${WORK:-$here/work}
 flavour=${FLAVOUR:-raye}
-rev=${REV:-4}
+rev=${REV:-5}
 out=$here/out
 abi=${version%.*}                 # 7.0.0-42
 # uname -r is <upstream>-<Ubuntu ABI>r<REV>-<flavour>, 7.0.15-44r4-raye:
@@ -47,7 +48,7 @@ abi=${version%.*}                 # 7.0.0-42
 # runs was replaced in place, and once Ubuntu's kernel is gone (V1)
 # nothing else would be left to start.
 localversion=-${abi##*-}r$rev-$flavour
-picture=$here/assets/raye-crash.pbm
+crash_langs='en fr es de pt it'
 # where the picture goes in the source tree; Kconfig paths are relative to it
 logo_file=drivers/video/logo/logo_raye_crash_mono.pbm
 
@@ -81,8 +82,25 @@ files() {
 extra_patches=$(files "${EXTRA_PATCHES:-}")
 extra_config=$(files "${EXTRA_CONFIG:-}")
 
-# the kernel's logo tool reads plain PBM only
-[ "$(head -c 2 "$picture")" = P1 ] || die "$picture is not a plain PBM (run art/crash.py)"
+# Map the English large picture to the standard mono logo slot.
+crash_pictures() {
+    for lang in $crash_langs; do
+        asset=$here/assets/raye-crash
+        large=drivers/video/logo/logo_raye_${lang}_mono.pbm
+        if [ "$lang" = en ]; then
+            large=$logo_file
+        else
+            asset=$asset-$lang
+        fi
+        "$1" "$asset.pbm" "$large"
+        "$1" "$asset-small.pbm" "drivers/video/logo/logo_raye_${lang}_small_mono.pbm"
+    done
+}
+
+check_picture() {
+    [ "$(head -c 2 "$1")" = P1 ] || die "$1 is not a plain PBM (run art/crash.py)"
+}
+crash_pictures check_picture
 
 say "Getting Ubuntu's kernel source $version and its build tools"
 mkdir -p "$work" "$out"
@@ -136,8 +154,8 @@ if [ ! -f .raye-patches ]; then
     rm -f .raye-patching
 fi
 
-# the crash screen picture, as the mono logo
-cp "$picture" "$logo_file"
+# the crash screen pictures, as mono logos
+crash_pictures cp
 
 # Clang, LLD and the LLVM tools, all of the version Ubuntu's own source
 # already uses for its Rust bindings. LLVM=-<n> goes on every make: a

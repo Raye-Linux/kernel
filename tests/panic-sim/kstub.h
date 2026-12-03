@@ -33,6 +33,7 @@ typedef int32_t s32;
 #define MODULE_LICENSE(x)
 #define EXPORT_SYMBOL(x)
 #define EXPORT_SYMBOL_GPL(x)
+#define __setup(param, fn)
 #define device_initcall(fn)
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))

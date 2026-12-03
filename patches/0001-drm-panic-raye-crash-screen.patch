@@ -1,46 +1,45 @@
 Raye crash screen
 
-When the kernel panics, the screen turns night violet and shows the Raye
-crash picture: the eye and, set in Inter, the two sentences in English
-and in French. The picture is the mono boot logo
-(CONFIG_LOGO_LINUX_MONO_FILE, made by art/crash.py). Under it, in the
-console font, the help address and "Stop code: " with the panic
-description.
+When the kernel panics, the screen turns night violet and shows the
+largest crash picture that fits. The picture contains the Raye logo and
+two sentences in Inter. The raye.lang= boot parameter selects English,
+French, Spanish, German, Portuguese or Italian. English is the default.
+Both sizes are built as mono logos from the PBMs made by art/crash.py.
+The help address and stop code are drawn below the picture.
 
-When the picture does not fit the screen, the same sentences are drawn
-in the console font, French in code page 437 so the accents show. The
-font is fixed: Terminus 16x32 from 1280 pixels wide, VGA 8x16 below;
-the small print under the picture is always VGA 8x16.
+When neither picture fits, the screen uses English console text.
+The font is Terminus 16x32 from 1280 pixels wide, VGA 8x16 below.
+The small print under the picture is always VGA 8x16.
 
-The boot logo is off by default (fb_logo_count 0), so the eye only shows
-on the crash screen; fbcon=logo-count:<n> still brings it back.
+The boot logo is off by default (fb_logo_count 0). The boot parameter
+fbcon=logo-count:<n> still brings it back.
 
+diff --git a/drivers/gpu/drm/drm_panic.c b/drivers/gpu/drm/drm_panic.c
+index d6d3b8d..c8e8cb4 100644
 --- a/drivers/gpu/drm/drm_panic.c
 +++ b/drivers/gpu/drm/drm_panic.c
-@@ -77,24 +77,37 @@
+@@ -19,6 +19,7 @@
+ #include <linux/module.h>
+ #include <linux/overflow.h>
+ #include <linux/printk.h>
++#include <linux/string.h>
+ #include <linux/types.h>
+ #include <linux/utsname.h>
+ #include <linux/zlib.h>
+@@ -77,34 +78,76 @@ struct drm_panic_line {
  
  #define PANIC_LINE(s) {.len = sizeof(s) - 1, .txt = s}
  
-+/*
-+ * Raye: the first PANIC_WORDS lines are what the Raye crash picture says
-+ * (CONFIG_LOGO_LINUX_MONO_FILE, the eye and the same sentences in Inter).
-+ * They are drawn only when the picture does not fit the screen. French is
-+ * written in code page 437, the code page of the console fonts, so the
-+ * accents show: 0x82 is e acute, 0x8a e grave.
-+ */
-+#define PANIC_WORDS 6
++/* These lines are drawn only when neither picture fits. */
++#define PANIC_WORDS 3
 +
  static struct drm_panic_line panic_msg[] = {
 -	PANIC_LINE("KERNEL PANIC!"),
 +	PANIC_LINE("Raye ran into a problem and needs to restart."),
 +	PANIC_LINE("Your files are safe. It restarts by itself."),
-+	PANIC_LINE(""),
-+	PANIC_LINE("Raye a rencontr\x82 un probl\x8a" "me et doit red\x82" "marrer."),
-+	PANIC_LINE("Vos fichiers sont en s\x82" "curit\x82"
-+		   ". L'ordinateur red\x82" "marre tout seul."),
  	PANIC_LINE(""),
 -	PANIC_LINE("Please reboot your computer."),
-+	PANIC_LINE("Help / Aide : github.com/Raye-Linux/handbook"),
++	PANIC_LINE("Help: github.com/Raye-Linux/handbook"),
  	PANIC_LINE(""),
 -	PANIC_LINE(""), /* will be replaced by the panic description */
 +	PANIC_LINE(""), /* will be replaced by "Stop code: " and the panic description */
@@ -65,7 +64,90 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  };
  
  static const size_t logo_ascii_lines = ARRAY_SIZE(logo_ascii);
-@@ -451,7 +464,9 @@
+ 
+ #if defined(CONFIG_LOGO) && !defined(MODULE)
+ static const struct linux_logo *logo_mono;
++static const struct linux_logo *logo_small;
++
++#ifdef CONFIG_LOGO_LINUX_MONO
++extern const struct linux_logo logo_raye_en_small_mono;
++extern const struct linux_logo logo_raye_fr_mono, logo_raye_fr_small_mono;
++extern const struct linux_logo logo_raye_es_mono, logo_raye_es_small_mono;
++extern const struct linux_logo logo_raye_de_mono, logo_raye_de_small_mono;
++extern const struct linux_logo logo_raye_pt_mono, logo_raye_pt_small_mono;
++extern const struct linux_logo logo_raye_it_mono, logo_raye_it_small_mono;
++
++static const struct {
++	const char *lang;
++	const struct linux_logo *large;
++	const struct linux_logo *small;
++} raye_pictures[] __initconst = {
++	{ "en", &logo_linux_mono, &logo_raye_en_small_mono },
++	{ "fr", &logo_raye_fr_mono, &logo_raye_fr_small_mono },
++	{ "es", &logo_raye_es_mono, &logo_raye_es_small_mono },
++	{ "de", &logo_raye_de_mono, &logo_raye_de_small_mono },
++	{ "pt", &logo_raye_pt_mono, &logo_raye_pt_small_mono },
++	{ "it", &logo_raye_it_mono, &logo_raye_it_small_mono },
++};
++static unsigned int raye_picture_index __initdata;
+
+-static int drm_panic_setup_logo(void)
++static int __init drm_panic_setup_lang(char *lang)
++{
++	unsigned int i;
++
++	raye_picture_index = 0;
++	for (i = 0; i < ARRAY_SIZE(raye_pictures); i++) {
++		if (!strcmp(lang, raye_pictures[i].lang)) {
++			raye_picture_index = i;
++			break;
++		}
++	}
++	return 1;
++}
++__setup("raye.lang=", drm_panic_setup_lang);
++#endif
++
++static int __init drm_panic_copy_logo(const struct linux_logo *logo,
++				      const struct linux_logo **dest)
+ {
+-	const struct linux_logo *logo = fb_find_logo(1);
+ 	const unsigned char *logo_data;
+ 	struct linux_logo *logo_dup;
+ 
+@@ -125,14 +168,30 @@ static int drm_panic_setup_logo(void)
+ 	}
+ 
+ 	logo_dup->data = logo_data;
+-	logo_mono = logo_dup;
++	*dest = logo_dup;
+ 
+ 	return 0;
+ }
+
++static int __init drm_panic_setup_logo(void)
++{
++#ifdef CONFIG_LOGO_LINUX_MONO
++	unsigned int i = raye_picture_index;
++	int ret, small_ret;
++
++	ret = drm_panic_copy_logo(raye_pictures[i].large, &logo_mono);
++	small_ret = drm_panic_copy_logo(raye_pictures[i].small, &logo_small);
++
++	return ret ?: small_ret;
++#else
++	return drm_panic_copy_logo(fb_find_logo(1), &logo_mono);
++#endif
++}
++
+ device_initcall(drm_panic_setup_logo);
+ #else
+ #define logo_mono	((const struct linux_logo *)NULL)
++#define logo_small	((const struct linux_logo *)NULL)
+ #endif
+ 
+ /*
+@@ -451,7 +510,9 @@ static void draw_txt_rectangle(struct drm_scanout_buffer *sb,
  	}
  }
  
@@ -76,7 +158,7 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  {
  	if (logo_mono) {
  		drm_rect_init(rect, 0, 0, logo_mono->width, logo_mono->height);
-@@ -462,8 +477,10 @@
+@@ -462,8 +523,10 @@ static void drm_panic_logo_rect(struct drm_rect *rect, const struct font_desc *f
  	}
  }
  
@@ -89,18 +171,24 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  {
  	if (rect->x2 > sb->width || rect->y2 > sb->height)
  		return;
-@@ -476,36 +493,100 @@
+@@ -476,36 +539,110 @@ static void drm_panic_logo_draw(struct drm_scanout_buffer *sb, struct drm_rect *
  				   fg_color);
  }
  
 +/* Raye: the help line and the stop code in the secondary text colour */
 +#define RAYE_PANIC_SECONDARY_COLOR 0xb9a8d6
 +
++static bool drm_panic_picture_fits(const struct drm_scanout_buffer *sb,
++				   const struct linux_logo *picture,
++				   unsigned int text_height)
++{
++	return picture && picture->width <= sb->width &&
++	       picture->height + text_height <= sb->height;
++}
++
 +/*
-+ * Raye: fixed fonts, both in code page 437 so the accents of the French
-+ * lines show. Under the picture the lines are small print, VGA 8x16 like
-+ * the picture's own text size; without the picture the sentences are in
-+ * Terminus 16x32 from 1280 pixels wide, VGA 8x16 below.
++ * Use VGA 8x16 under the picture. For the text fallback, use Terminus
++ * 16x32 from 1280 pixels wide and VGA 8x16 below that.
 + */
 +static const struct font_desc *drm_panic_user_font(struct drm_scanout_buffer *sb,
 +						   bool large)
@@ -151,9 +239,9 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
 +	const struct font_desc *font = drm_panic_user_font(sb, false);
 +	const struct drm_panic_line *tail = panic_msg + PANIC_WORDS;
 +	unsigned int tail_lines = panic_msg_lines - PANIC_WORDS;
-+	unsigned int gap, block, y;
++	const struct linux_logo *picture = logo_mono;
++	unsigned int gap, text_height, block, y;
 +	struct drm_rect r_screen, r_logo;
-+	bool picture;
 +
 +	BUILD_BUG_ON(PANIC_WORDS >= ARRAY_SIZE(panic_msg));
  
@@ -162,21 +250,26 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  
  	r_screen = DRM_RECT_INIT(0, 0, sb->width, sb->height);
 -	drm_panic_logo_rect(&r_logo, font);
-+	gap = 2 * font->height;
- 
+-
 -	msg_width = min(get_max_line_len(panic_msg, panic_msg_lines) * font->width, sb->width);
 -	msg_height = min(panic_msg_lines * font->height, sb->height);
 -	r_msg = DRM_RECT_INIT(0, 0, msg_width, msg_height);
-+	/* the picture says the words, if it fits with the lines under it */
-+	picture = logo_mono && logo_mono->width <= sb->width &&
-+		  logo_mono->height + gap + tail_lines * font->height <= sb->height;
++	gap = 2 * font->height;
++
++	/* Leave room for the help and stop code below the picture. */
++	text_height = gap + tail_lines * font->height;
++	if (!drm_panic_picture_fits(sb, picture, text_height)) {
++		picture = logo_small;
++		if (!drm_panic_picture_fits(sb, picture, text_height))
++			picture = NULL;
++	}
 +	if (!picture)
 +		font = drm_panic_user_font(sb, true);
  
 -	/* Center the panic message */
 -	drm_rect_translate(&r_msg, (sb->width - r_msg.x2) / 2, (sb->height - r_msg.y2) / 2);
 +	if (picture)
-+		block = logo_mono->height + gap;
++		block = picture->height + gap;
 +	else
 +		block = PANIC_WORDS * font->height;
 +	block += tail_lines * font->height;
@@ -189,11 +282,11 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
 -	if (!drm_rect_overlap(&r_logo, &r_msg))
 -		drm_panic_logo_draw(sb, &r_logo, font, fg_color);
 +	if (picture) {
-+		r_logo = DRM_RECT_INIT((sb->width - logo_mono->width) / 2, y,
-+				       logo_mono->width, logo_mono->height);
-+		drm_panic_blit(sb, &r_logo, logo_mono->data,
-+			       DIV_ROUND_UP(logo_mono->width, 8), 1, fg_color);
-+		y += logo_mono->height + gap;
++		r_logo = DRM_RECT_INIT((sb->width - picture->width) / 2, y,
++				       picture->width, picture->height);
++		drm_panic_blit(sb, &r_logo, picture->data,
++			       DIV_ROUND_UP(picture->width, 8), 1, fg_color);
++		y += picture->height + gap;
 +	} else {
 +		y = drm_panic_draw_lines(sb, font, panic_msg, PANIC_WORDS, y, fg_color);
 +	}
@@ -203,7 +296,7 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  }
  
  /*
-@@ -894,6 +975,9 @@
+@@ -894,6 +1031,9 @@ static void draw_panic_dispatch(struct drm_scanout_buffer *sb)
  	}
  }
  
@@ -213,7 +306,7 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  static void drm_panic_set_description(const char *description)
  {
  	u32 len;
-@@ -901,12 +985,13 @@
+@@ -901,12 +1041,13 @@ static void drm_panic_set_description(const char *description)
  	if (description) {
  		struct drm_panic_line *desc_line = &panic_msg[panic_msg_lines - 1];
  
@@ -229,6 +322,8 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  	}
  }
  
+diff --git a/drivers/video/fbdev/core/fb_logo.c b/drivers/video/fbdev/core/fb_logo.c
+index 0bab835..0aa1db9 100644
 --- a/drivers/video/fbdev/core/fb_logo.c
 +++ b/drivers/video/fbdev/core/fb_logo.c
 @@ -6,7 +6,11 @@
@@ -244,3 +339,28 @@ on the crash screen; fbcon=logo-count:<n> still brings it back.
  
  static inline unsigned int safe_shift(unsigned int d, int n)
  {
+diff --git a/drivers/video/logo/Makefile b/drivers/video/logo/Makefile
+index 937b37d..72cd0fb 100644
+--- a/drivers/video/logo/Makefile
++++ b/drivers/video/logo/Makefile
+@@ -2,7 +2,9 @@
+ # Makefile for the Linux logos
+ 
+ obj-$(CONFIG_LOGO)			+= logo.o
+-obj-$(CONFIG_LOGO_LINUX_MONO)		+= logo_linux_mono.o
++raye_langs := fr es de pt it
++obj-$(CONFIG_LOGO_LINUX_MONO)		+= logo_linux_mono.o logo_raye_en_small_mono.o
++obj-$(CONFIG_LOGO_LINUX_MONO)		+= $(foreach lang,$(raye_langs),logo_raye_$(lang)_mono.o logo_raye_$(lang)_small_mono.o)
+ obj-$(CONFIG_LOGO_LINUX_VGA16)		+= logo_linux_vga16.o
+ obj-$(CONFIG_LOGO_LINUX_CLUT224)	+= logo_linux_clut224.o
+ 
+@@ -19,6 +21,9 @@ quiet_cmd_logo = LOGO    $@
+ $(obj)/logo_linux_mono.c: $(CONFIG_LOGO_LINUX_MONO_FILE) $(obj)/pnmtologo FORCE
+ 	$(call if_changed,logo,mono)
+ 
++$(obj)/logo_raye_%_mono.c: $(src)/logo_raye_%_mono.pbm $(obj)/pnmtologo FORCE
++	$(call if_changed,logo,mono)
++
+ $(obj)/logo_linux_vga16.c: $(CONFIG_LOGO_LINUX_VGA16_FILE) $(obj)/pnmtologo FORCE
+ 	$(call if_changed,logo,vga16)
+ 
