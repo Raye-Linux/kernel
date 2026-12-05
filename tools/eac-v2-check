@@ -5,7 +5,7 @@ configuration step: a requirement that went missing stops the build.
 
     tools/eac-v2-check path/to/.config
 
-Exit 0 when every requirement holds, 1 otherwise (each one missing is
+Exit 0 when every Raye build-policy requirement holds, 1 otherwise (each one missing is
 named on stderr). The boot line half (lockdown=integrity, kexec off,
 IOMMU without passthrough) is raye-base's and is checked on the running
 computer by raye-eac-status.
@@ -55,10 +55,27 @@ LSM_NEEDED = ("lockdown", "bpf")
 def read_config(path):
     values = {}
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            m = re.match(r'^(CONFIG_[A-Za-z0-9_]+)=(.*)$', line.rstrip("\n"))
-            if m:
-                values[m.group(1)] = m.group(2)
+        for line_number, raw in enumerate(f, 1):
+            line = raw.strip()
+            set_option = re.match(r"^(CONFIG_[A-Za-z0-9_]+)=(.*)$", line)
+            unset_option = re.match(r"^# (CONFIG_[A-Za-z0-9_]+) is not set$", line)
+            if set_option:
+                name, value = set_option.groups()
+                if name in values and values[name] != value:
+                    raise ValueError(
+                        f"{path}:{line_number}: conflicting entries for {name}: "
+                        f"{values[name]} and {value}"
+                    )
+                values[name] = value
+            elif unset_option:
+                name = unset_option.group(1)
+                if name in values:
+                    if values[name] is not None:
+                        raise ValueError(
+                            f"{path}:{line_number}: conflicting entries for {name}: set and not set"
+                        )
+                else:
+                    values[name] = None
     return values
 
 
@@ -83,11 +100,16 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
-    found = problems(read_config(argv[1]))
+    try:
+        values = read_config(argv[1])
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"eac-v2-check: cannot read configuration: {exc}", file=sys.stderr)
+        return 1
+    found = problems(values)
     for p in found:
         print(f"eac-v2-check: {p}", file=sys.stderr)
     if not found:
-        print("eac-v2-check: the kernel configuration meets EAC Linux v2")
+        print("eac-v2-check: the kernel .config passes the Raye build-policy checks")
     return 1 if found else 0
 
 
