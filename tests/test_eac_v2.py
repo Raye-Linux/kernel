@@ -105,6 +105,39 @@ def test_build_checks_the_image_signature():
     assert 'sbverify --cert "$keys/raye-boot.pem"' in text
 
 
+def test_conflicting_duplicate_entries_stop(tmp_path):
+    cfg = tmp_path / ".config"
+    cfg.write_text(GOOD + 'CONFIG_TCG_TPM=n\n')
+    r = run(tmp_path, cfg.read_text())
+    assert r.returncode == 1
+    assert "conflicting entries" in r.stderr
+    assert "CONFIG_TCG_TPM" in r.stderr
+
+
+def test_set_then_unset_entry_stops(tmp_path):
+    cfg = tmp_path / ".config"
+    cfg.write_text(GOOD + '# CONFIG_TCG_CRB is not set\n')
+    r = run(tmp_path, cfg.read_text())
+    assert r.returncode == 1
+    assert "conflicting entries" in r.stderr
+    assert "CONFIG_TCG_CRB" in r.stderr
+
+
+def test_repeated_unset_entries_are_not_conflicts(tmp_path):
+    text = GOOD.replace("# CONFIG_IOMMU_DEFAULT_PASSTHROUGH is not set\n", "")
+    text += "# CONFIG_IOMMU_DEFAULT_PASSTHROUGH is not set\n"
+    text += "# CONFIG_IOMMU_DEFAULT_PASSTHROUGH is not set\n"
+    r = run(tmp_path, text)
+    assert r.returncode == 0, r.stderr
+
+
+def test_missing_config_file_is_reported(tmp_path):
+    missing = tmp_path / "missing.config"
+    r = subprocess.run([CHECK, str(missing)], capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "cannot read configuration" in r.stderr
+
+
 @pytest.mark.skipif(not shutil.which("python3"), reason="python3")
 def test_check_reads_a_real_ubuntu_style_config(tmp_path):
     # comments and blank lines are not options

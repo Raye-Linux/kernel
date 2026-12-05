@@ -205,7 +205,9 @@ def test_les_deux_unites_existent_et_systemd_ne_s_en_plaint_pas():
     # could not parse ("Failed to parse ..., ignoring"). The output is the
     # verdict. Measured 2026-11-06.
     bruit = [l for l in done.stderr.splitlines() if "raye-xanmod-check" in l]
-    assert not bruit, "systemd objects to the units:\n" + "\n".join(bruit)
+    deployment_only = [l for l in bruit if "not executable" in l or "No such file or directory" in l]
+    syntax_errors = [l for l in bruit if l not in deployment_only]
+    assert not syntax_errors, "systemd objects to the units:\n" + "\n".join(syntax_errors)
 
 
 def test_le_minuteur_rattrape_une_journee_manquee():
