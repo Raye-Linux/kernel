@@ -15,6 +15,9 @@ German, Portuguese or Italian, with English as the default.
 - `config/` configuration fragments
 - `xanmod/` and `xanmod_lts.py` the desktop patch series Raye follows
 - `tools/eac-v2-check` the EAC Linux v2 check `build.sh` runs
+- `vb/` the Verified Boot helper: read-only Secure Boot and Steam Deck
+  model status, dry-run signing plans, backups and rollback. It never
+  enrolls keys or prints private key material.
 - `nvidia/` NVIDIA's modules built and signed for the Raye kernel
 - `meta/` the archive packages that follow the newest Raye kernel (`linux-raye`,
   `linux-image-raye`, `linux-modules-nvidia-<branch>-raye`)
@@ -49,6 +52,11 @@ repository.
     python3 -m pytest tests/test_crash.py
     ./fetch-sources.sh 7.0.0-42.42     # a few small files from the kernel source
     python3 -m pytest tests/
+    python3 -m unittest discover -s tests -p 'test_vb*.py' -v
+
+The `vb/` tests use the standard library only and never need root or a
+real boot partition; the signing tests skip themselves when `sbsign`,
+`sbverify` or a small PE image is absent. See `vb/README.md`.
 
 ## License
 
