@@ -21,6 +21,18 @@ German, Portuguese or Italian, with English as the default.
 - `art/` the crash screen picture generator
 - `docs/` what was measured, and why each change is in
 
+## Steam Deck compatibility status
+
+The source tree includes Steam Deck-specific patches and kernel configuration entries. That is source-level hardware enablement, not a verified compatibility claim.
+
+- Steam Deck LCD: **UNVERIFIED** — no physical LCD test evidence is stored in this repository.
+- Steam Deck OLED: **UNVERIFIED** — no physical OLED test evidence is stored in this repository.
+- Steam Machines/future hardware: **UNVERIFIED** — no vendor hardware specification or test matrix is stored here.
+- AMDGPU, audio, wireless, controllers and suspend/resume: theoretical until built and tested on the target hardware.
+- Raye EAC Linux v2 build-policy checks: verified only at the `.config` and build-script level; runtime behavior and Epic/publisher acceptance remain UNVERIFIED.
+
+See `docs/steamdeck-compatibility.md` for the component matrix and required hardware evidence.
+
 ## Build
 
 As root, in an Ubuntu resolute system with deb-src enabled:

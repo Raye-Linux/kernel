@@ -1,5 +1,7 @@
 # Easy Anti-Cheat Linux v2
 
+> **Validation status:** this document describes Raye's build-policy and kernel configuration. It is not a claim that Epic or a game publisher has approved Raye, and the repository has no verified Steam Deck hardware test results. Epic or game-publisher acceptance remains UNVERIFIED.
+
 Epic announced EAC Linux v2 on 2026-10-14
 (https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2).
 A protected game checks eight things when it starts. This is where each
@@ -35,8 +37,8 @@ for nothing.
 
 ## Well-known keys
 
-The Raye keys are not on Epic's list yet (the request is with Epic).
-Until they are, a protected game refuses the Raye kernel. Note what the
+Epic key-allowlist status must be verified against Epic/publisher records at release time. The repository does not establish or infer approval by Epic.
+Until a protected game's publisher and Epic accept the Raye signing key, a protected game may refuse the Raye kernel. Note what the
 list means for any other key: EAC v2 wants every enrolled MOK to be
 well known, because the kernel trusts all of them for modules. A DKMS
 module signed with a key made on the computer (and that key enrolled)

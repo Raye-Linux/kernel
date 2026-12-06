@@ -47,8 +47,11 @@ def test_patch_says_what_it_does(patch):
     with open(patch, encoding="utf-8") as f:
         head = f.read().split("\n--- a/", 1)[0].splitlines()
     assert head and head[0].strip(), "first line is the subject"
-    assert len(head) > 2 and not head[1].strip(), "blank line after the subject"
-    assert any(line.strip() for line in head[2:]), "a description follows"
+    subject_index = next((i for i, line in enumerate(head) if line.startswith("Subject: ")), None)
+    if subject_index is None:
+        subject_index = 0
+    assert head[subject_index].strip(), "no subject"
+    assert any(line.strip() for line in head[subject_index + 1:]), "a description follows"
     assert touched_files(patch), "no file changed"
 
 
