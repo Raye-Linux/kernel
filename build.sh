@@ -6,7 +6,7 @@
 #
 # Runs as root in a resolute system (a chroot is fine) with deb-src:
 #
-#   KEYS=/var/lib/raye-release ./build.sh 7.0.0-44.44
+#   KEYS=/var/lib/raye-release ./build.sh 7.0.0-48.48
 #
 # KEYS holds two key pairs (never in this repository):
 #   raye-mok.key/.pem    signs the modules, built into the kernel
@@ -27,7 +27,7 @@
 # nothing new to install. 1 was the GCC build without BORE, 3 the first
 # with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number),
 # 4 the V1 kernel: CachyOS and XanMod patches, new Raye keys, EAC v2 checks,
-# 5 localized crash screens.
+# 5 localized crash screens, 6 Ubuntu 48.48 and the CVE-2026-139281 fix.
 #
 # Output: ./out/*.deb
 
@@ -38,7 +38,7 @@ keys=${KEYS:?"KEYS: folder with the raye-mok and raye-boot key pairs"}
 jobs=${JOBS:-$(nproc)}
 work=${WORK:-$here/work}
 flavour=${FLAVOUR:-raye}
-rev=${REV:-5}
+rev=${REV:-6}
 out=$here/out
 abi=${version%.*}                 # 7.0.0-42
 # uname -r is <upstream>-<Ubuntu ABI>r<REV>-<flavour>, 7.0.15-44r4-raye:
@@ -153,6 +153,9 @@ if [ ! -f .raye-patches ]; then
     printf '%s\n' "$want" > .raye-patches
     rm -f .raye-patching
 fi
+
+# a known hole left open means a patch dropped out of the series
+"$here/tools/cve-check" . || die "the patched tree still has a known CVE"
 
 # the crash screen pictures, as mono logos
 crash_pictures cp

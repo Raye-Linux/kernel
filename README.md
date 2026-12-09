@@ -37,7 +37,7 @@ See `docs/steamdeck-compatibility.md` for the component matrix and required hard
 
 As root, in an Ubuntu resolute system with deb-src enabled:
 
-    KEYS=/path/to/keys ./build.sh 7.0.0-44.44
+    KEYS=/path/to/keys ./build.sh 7.0.0-48.48
 
 It installs the Clang, LLD and LLVM version Ubuntu's source asks for.
 
