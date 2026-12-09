@@ -1,0 +1,85 @@
+Build on Linux 7.3
+
+7.3 drops strncpy and passes a wireless_dev to the station and key ops.
+Older kernels build as before.
+
+--- a/src/include/linuxver.h
++++ b/src/include/linuxver.h
+@@ -610,4 +610,18 @@
+ #define netdev_priv(dev) dev->priv
+ #endif 
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
++static inline char *wl_strncpy(char *d, const char *s, size_t n)
++{
++	size_t i = 0;
++
++	for (; i < n && s[i]; i++)
++		d[i] = s[i];
++	for (; i < n; i++)
++		d[i] = '\0';
++	return d;
++}
++#define strncpy wl_strncpy
++#endif
++
+ #endif 
+--- a/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -1850,18 +1850,56 @@
+ }
+ #endif 
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
++static int wl_cfg80211_get_station_wdev(struct wiphy *wiphy, struct wireless_dev *wdev,
++	const u8 *mac, struct station_info *sinfo)
++{
++	return wl_cfg80211_get_station(wiphy, wdev->netdev, mac, sinfo);
++}
++
++static int wl_cfg80211_add_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_idx, bool pairwise, const u8 *mac_addr, struct key_params *params)
++{
++	return wl_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_idx, pairwise, mac_addr, params);
++}
++
++static int wl_cfg80211_del_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_idx, bool pairwise, const u8 *mac_addr)
++{
++	return wl_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_idx, pairwise, mac_addr);
++}
++
++static int wl_cfg80211_get_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_idx, bool pairwise, const u8 *mac_addr, void *cookie,
++	void (*callback)(void *cookie, struct key_params *params))
++{
++	return wl_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_idx, pairwise, mac_addr,
++		cookie, callback);
++}
++#endif
++
+ static struct cfg80211_ops wl_cfg80211_ops = {
+ 	.change_virtual_intf = wl_cfg80211_change_iface,
+ 	.scan = wl_cfg80211_scan,
+ 	.set_wiphy_params = wl_cfg80211_set_wiphy_params,
+ 	.join_ibss = wl_cfg80211_join_ibss,
+ 	.leave_ibss = wl_cfg80211_leave_ibss,
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
++	.get_station = wl_cfg80211_get_station_wdev,
++#else
+ 	.get_station = wl_cfg80211_get_station,
++#endif
+ 	.set_tx_power = wl_cfg80211_set_tx_power,
+ 	.get_tx_power = wl_cfg80211_get_tx_power,
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
++	.add_key = wl_cfg80211_add_key_wdev,
++	.del_key = wl_cfg80211_del_key_wdev,
++	.get_key = wl_cfg80211_get_key_wdev,
++#else
+ 	.add_key = wl_cfg80211_add_key,
+ 	.del_key = wl_cfg80211_del_key,
+ 	.get_key = wl_cfg80211_get_key,
++#endif
+ 	.set_default_key = wl_cfg80211_config_default_key,
+ 	.set_power_mgmt = wl_cfg80211_set_power_mgmt,
+ 	.connect = wl_cfg80211_connect,

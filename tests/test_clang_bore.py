@@ -28,7 +28,7 @@ def one_liner(name):
 
 
 def case_block(first_line):
-    lines = BUILD_SH.splitlines()
+    lines = [line.strip() for line in BUILD_SH.splitlines()]
     i = lines.index(first_line)
     j = next(k for k in range(i, len(lines)) if lines[k] == "esac")
     return "\n".join(lines[i:j + 1])

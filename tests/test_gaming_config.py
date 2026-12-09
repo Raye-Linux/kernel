@@ -67,7 +67,7 @@ def run_check(tmp_path, merged):
         (tmp_path / "config" / "raye.config").write_text(f.read())
     (tmp_path / ".config").write_text(merged)
     script = tmp_path / "check.sh"
-    script.write_text("set -eu\nhere=%s\nextra_config=\n%s\nprintf '%%s' \"$missing\"\n"
+    script.write_text("set -eu\nfragment=%s/config/raye.config\nextra_config=\n%s\nprintf '%%s' \"$missing\"\n"
                       % (tmp_path, config_check()))
     r = subprocess.run(["sh", str(script)], cwd=str(tmp_path),
                        capture_output=True, text=True)

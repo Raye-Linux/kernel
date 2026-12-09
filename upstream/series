@@ -1,0 +1,16 @@
+../patches/0001-drm-panic-raye-crash-screen.patch
+../patches/0002-input-evdev-do-not-wait-for-a-grace-period-on-close.patch
+patches/raye-headers-config.patch
+../patches/0007-drm-amd-display-add-RGBA8888-surface-pixel-format.patch
+../patches/0008-drm-amd-display-fix-DCE-crossbar-for-RGBA8888.patch
+../patches/0009-efi-libstub-do-not-warn-when-the-tpm-event-log-is-full.patch
+patches/v4l2loopback.patch
+patches/steamdeck.patch
+patches/secure-boot-lockdown.patch
+patches/module-signing-key.patch
+patches/x86-64-v3.patch
+patches/bore.patch
+patches/adios.patch
+patches/poc-selector.patch
+patches/bbr3.patch
+patches/raye-desktop-defaults.patch

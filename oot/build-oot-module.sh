@@ -21,6 +21,7 @@
 # devices, read from the built modules (oot/make-index.sh turns them into
 # raye-base's driver index).
 set -eu
+here=$(cd "$(dirname "$0")" && pwd)
 headers=${1:?"usage: build-oot-module.sh <headers.deb> <dkms source.deb> <out>"}
 source_deb=${2:?"<name>-dkms .deb"}
 out=${3:?"output folder"}
@@ -68,6 +69,11 @@ hash=$(sed -n 's/^CONFIG_MODULE_SIG_HASH="\(.*\)"$/\1/p' "$hdr/.config")
 # the patches dkms.conf asks for, in its order
 for p in $(sed -n 's/^PATCH\[[0-9]*\]="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$src/dkms.conf"); do
     patch -d "$src" -p1 --forward < "$src/patches/$p" >/dev/null || die "patch $p does not apply"
+done
+# then Raye's, for kernels newer than the source
+for p in "$here"/patches/"$name"/*.patch; do
+    [ -e "$p" ] || continue
+    patch -d "$src" -p1 --forward --fuzz=0 < "$p" >/dev/null || die "$(basename "$p") does not apply"
 done
 
 say "$spkg $upstream for $rel, Clang $clang"

@@ -46,3 +46,10 @@ def test_a_usb_charger_alone_does_not_count(tmp_path):
     # a phone charging from the laptop shows up as an online USB supply
     assert not on_ac(tmp_path, [("AC", "Mains", "0"), ("BAT0", "Battery", None),
                                 ("ucsi-source-psy-USBC000:001", "USB", "1")])
+
+
+def test_system_bench_parses_and_measures_the_disk_without_the_page_cache():
+    sb = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench", "system-bench")
+    subprocess.run(["sh", "-n", sb], check=True)
+    text = open(sb, encoding="utf-8").read()
+    assert "--direct=1" in text and "--ioengine=io_uring" in text

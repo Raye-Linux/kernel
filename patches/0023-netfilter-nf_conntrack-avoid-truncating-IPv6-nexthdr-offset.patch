@@ -1,15 +1,6 @@
 netfilter: nf_conntrack: avoid truncating IPv6 nexthdr offset
 
-CVE-2026-139281. find_prev_fhdr() hands back the offset of the Next
-Header field before an IPv6 Fragment header in an int, and the caller
-kept it in a u8. A long extension header chain puts that field past byte
-255, the offset wraps, and reassembly rewrites the wrong byte: conntrack
-then tracks a different transport tuple from the one local delivery
-uses, so a stateful firewall rule can be walked around with two
-fragments. The working offset becomes an int.
-
-Mainline commit 48d522b65fb0 by Jeremy Jean, Signed-off-by Pablo Neira
-Ayuso; in 7.3.6 and 7.4-rc1. Ubuntu's 7.0.0-48.48 does not carry it yet.
+Backport of 48d522b65fb0 (CVE-2026-139281), not in Ubuntu 7.0.0-48.48 yet.
 
 diff --git a/net/ipv6/netfilter/nf_conntrack_reasm.c b/net/ipv6/netfilter/nf_conntrack_reasm.c
 index 599c49bf0a0af..be72c4346f8b7 100644

@@ -1,0 +1,41 @@
+Enable integrity lockdown early on x86 EFI Secure Boot.
+Use the boot mode passed by the loader, before EFI runtime services are ready.
+
+--- a/security/lockdown/Kconfig
++++ b/security/lockdown/Kconfig
+@@ -15,6 +15,10 @@
+ 	  boot parameters that are otherwise parsed before the security
+ 	  subsystem is fully initialised. If enabled, lockdown will
+ 	  unconditionally be called before any other LSMs.
++
++config LOCK_DOWN_IN_SECURE_BOOT
++	bool "Enable integrity lockdown under EFI Secure Boot"
++	depends on SECURITY_LOCKDOWN_LSM_EARLY && EFI && X86
+ 
+ choice
+ 	prompt "Kernel default lockdown mode"
+--- a/security/lockdown/lockdown.c
++++ b/security/lockdown/lockdown.c
+@@ -14,6 +14,11 @@
+ #include <linux/export.h>
+ #include <linux/lsm_hooks.h>
+ #include <uapi/linux/lsm.h>
++
++#ifdef CONFIG_LOCK_DOWN_IN_SECURE_BOOT
++#include <linux/efi.h>
++#include <asm/efi.h>
++#endif
+ 
+ static enum lockdown_reason kernel_locked_down;
+ 
+@@ -87,6 +91,10 @@
+ 	lock_kernel_down("Kernel configuration", LOCKDOWN_INTEGRITY_MAX);
+ #elif defined(CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY)
+ 	lock_kernel_down("Kernel configuration", LOCKDOWN_CONFIDENTIALITY_MAX);
++#endif
++#ifdef CONFIG_LOCK_DOWN_IN_SECURE_BOOT
++	if (efi_enabled(EFI_BOOT) && arch_efi_boot_mode == efi_secureboot_mode_enabled)
++		lock_kernel_down("EFI Secure Boot", LOCKDOWN_INTEGRITY_MAX);
+ #endif
+ 	security_add_hooks(lockdown_hooks, ARRAY_SIZE(lockdown_hooks),
+ 			   &lockdown_lsmid);

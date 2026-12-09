@@ -74,3 +74,13 @@ def test_the_index_names_the_metapackage_and_matches_a_real_card(tmp_path):
     # a BCM4360 as sysfs shows it
     card = "pci:v000014E4d000043A0sv0000106Bsd00000117bc02sc80i00"
     assert fnmatch.fnmatchcase(card, rows[0][0])
+
+
+def test_raye_patches_go_on_after_the_dkms_ones():
+    script = open(BUILD, encoding="utf-8").read()
+    dkms = script.index('"$src/patches/$p"')
+    raye = script.index('"$here"/patches/"$name"/*.patch')
+    assert raye > dkms
+    assert "--fuzz=0" in script[raye:raye + 300]
+    assert os.path.isfile(os.path.join(OOT, "patches", "broadcom-sta",
+                                       "0001-build-on-linux-7.3.patch"))

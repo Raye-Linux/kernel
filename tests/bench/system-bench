@@ -1,0 +1,68 @@
+#!/bin/sh
+# NVMe, network and idle power on this computer, for the kernel it is
+# running: the half of the kernel measurements game-bench does not cover.
+# Only numbers from real hardware count; a VM shows only that it runs.
+#
+#   sudo apt install fio iperf3 flent linux-tools-common
+#   sudo ./system-bench --disk /path/on/the/nvme   # fio on a 4 GB file there
+#   sudo ./system-bench --net <peer>                # iperf3 -s and netserver on the peer
+#   sudo ./system-bench --idle                      # 10 minutes, nothing open
+#
+# Same rules as game-bench: mains power, same power mode, same disk fill
+# and temperature, kernels alternated (A B A B ...), five runs each.
+# Output: ~/raye-bench/<kernel>-<date>-system/.
+set -eu
+[ "$(id -u)" = 0 ] || { echo "run it with sudo" >&2; exit 1; }
+user=${SUDO_USER:-root}
+home=$(getent passwd "$user" | cut -d: -f6)
+out=$home/raye-bench/$(uname -r)-$(date +%Y%m%d-%H%M)-system
+mkdir -p "$out"
+uname -r > "$out/kernel.txt"; cat /proc/cmdline >> "$out/kernel.txt"
+sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc >> "$out/kernel.txt" 2>&1 || true
+
+disk() {
+    dir=$1; f=$dir/raye-bench.fio
+    dev=$(df --output=source "$dir" | tail -1)
+    echo "device $dev, scheduler $(cat /sys/block/"$(lsblk -no pkname "$dev" | head -1)"/queue/scheduler 2>/dev/null)" > "$out/disk.txt"
+    for job in "randread 4k 1" "randread 4k 32" "randrw 4k 32" "read 1M 8" "write 1M 8"; do
+        set -- $job
+        fio --name="$1-$2-qd$3" --filename="$f" --size=4G --ioengine=io_uring --direct=1 \
+            --rw="$1" --bs="$2" --iodepth="$3" --runtime=60 --ramp_time=10 --time_based \
+            --output-format=json --output="$out/fio-$1-$2-qd$3.json"
+    done
+    rm -f "$f"
+}
+
+net() {
+    peer=$1
+    for dir in "" -R; do
+        iperf3 -c "$peer" -t 30 $dir -J > "$out/iperf3${dir:-up}.json"
+    done
+    ping -c 30 -i 0.2 "$peer" > "$out/ping-idle.txt"
+    flent rrul -H "$peer" -l 60 -D "$out" -t "$(uname -r)" > "$out/flent.txt" 2>&1 ||
+        echo "flent not run (netserver on $peer?)" >&2
+}
+
+idle() {
+    sleep 60  # let the session settle
+    command -v turbostat >/dev/null &&
+        turbostat --quiet --show PkgWatt,CorWatt,Busy% --interval 10 --num_iterations 60 > "$out/turbostat.txt" 2>&1 &
+    for i in $(seq 60); do
+        cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1
+        sleep 10
+    done > "$out/battery-power_now.txt"
+    wait
+    grep -E '^(ctxt|intr)' /proc/stat > "$out/stat-end.txt"
+}
+
+[ $# -gt 0 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --disk) disk "$2"; shift 2 ;;
+        --net) net "$2"; shift 2 ;;
+        --idle) idle; shift ;;
+        *) echo "unknown: $1" >&2; exit 2 ;;
+    esac
+done
+chown -R "$user" "$out"
+echo "done: $out"

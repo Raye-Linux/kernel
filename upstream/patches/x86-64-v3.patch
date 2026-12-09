@@ -1,0 +1,31 @@
+Add an explicit x86-64-v3 build target for compatible PCs.
+Leave the 32-bit boot code and the generic kernel compiler target unchanged.
+
+--- a/arch/x86/Kconfig.cpu
++++ b/arch/x86/Kconfig.cpu
+@@ -229,6 +229,14 @@
+ 
+ 	  If unsure, say N.
+ 
++config RAYE_X86_64_V3
++	bool "Raye x86-64-v3 target"
++	depends on X86_64 && !X86_NATIVE_CPU && !RUST
++	depends on $(cc-option,-march=x86-64-v3)
++	help
++	  Build for CPUs meeting the x86-64-v3 ISA level.
++	  Use the generic kernel on older processors.
++
+ config X86_GENERIC
+ 	bool "Generic x86 support"
+ 	depends on X86_32
+--- a/arch/x86/Makefile
++++ b/arch/x86/Makefile
+@@ -168,6 +168,8 @@
+ 
+         # generate_rust_target.rs handles Rust APX gating.
+         KBUILD_RUSTFLAGS += -Ctarget-cpu=native
++else ifdef CONFIG_RAYE_X86_64_V3
++        KBUILD_CFLAGS += -march=x86-64-v3 -mtune=generic
+ else
+         KBUILD_CFLAGS += -march=x86-64 -mtune=generic
+         KBUILD_RUSTFLAGS += -Ctarget-cpu=x86-64 -Ztune-cpu=generic
