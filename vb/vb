@@ -1,0 +1,1540 @@
+#!/usr/bin/env python3
+"""vb - read-only-first Verified Boot helper for the Raye kernel.
+
+`vb` inspects the firmware Secure Boot state, discovers the sbctl key
+sets that are actually on the machine, detects a Steam Deck LCD/OLED from
+PCI and DMI evidence, compares the kernel configuration with a model
+profile, and signs EFI images only after an explicit --apply.
+
+The rules the tool is built around:
+
+* no key generation and no key enrollment, ever;
+* a dry run unless --apply is given;
+* a backup and a post-signature verification before an image is replaced;
+* private key material is never read into the output, only its path and
+  the public certificate fingerprint are shown;
+* key paths are discovered, not hard-coded, so the sbctl layout can move.
+
+Run `vb status`, `vb models`, `vb keyinfo`, `vb plan`, then read
+vb/docs/security-model.md before `vb sign --apply`.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TOOL = "vb"
+VERSION = "0.1.0"
+SCHEMA = 1
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+PROFILE_DIR = HERE / "profiles"
+DEFAULT_CONFIG = REPO / "config" / "raye.config"
+EFI_GLOBAL_GUID = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
+BACKUP_DIR_NAME = ".vb-backups"
+HASH_CHUNK = 1024 * 1024
+
+
+class VbError(Exception):
+    """A condition the operator has to decide about, not a traceback."""
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+
+
+def now_utc():
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+
+
+def iso_now():
+    return now_utc().isoformat().replace("+00:00", "Z")
+
+
+def write_json_atomic(path, data):
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_text(path, limit=2_000_000):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return f.read(limit)
+    except OSError:
+        return None
+
+
+def run(cmd, timeout=20, input_text=None):
+    """Run a command without a shell. Returns None if it cannot run."""
+    kwargs = {"capture_output": True, "text": True, "timeout": timeout}
+    if input_text is None:
+        kwargs["stdin"] = subprocess.DEVNULL
+    else:
+        kwargs["input"] = input_text
+    try:
+        return subprocess.run(cmd, **kwargs)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(HASH_CHUNK)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def file_state(path):
+    """exists is None when the path cannot be inspected (usually permissions)."""
+    try:
+        st = Path(path).stat()
+    except FileNotFoundError:
+        return {"exists": False}
+    except PermissionError:
+        return {"exists": None, "error": "permission denied"}
+    except OSError as exc:
+        return {"exists": None, "error": str(exc)}
+    return {
+        "exists": stat.S_ISREG(st.st_mode),
+        "mode": oct(stat.S_IMODE(st.st_mode)),
+        "size": st.st_size,
+    }
+
+
+def norm_pem(text):
+    if not text:
+        return None
+    return "".join(text.split())
+
+
+def parse_hex(value):
+    if value is None:
+        return None
+    value = value.strip().lower()
+    if value.startswith("0x"):
+        value = value[2:]
+    return value or None
+
+
+class Host:
+    """Every host path is resolved under --sysroot.
+
+    With the default `/` this is the live system. With a test root it is
+    a sandbox: a path that escapes the root through `..` or a symlink is
+    refused instead of touching the real machine.
+    """
+
+    def __init__(self, sysroot):
+        self.root = Path(sysroot).expanduser().resolve()
+        if not self.root.is_dir():
+            raise VbError(f"sysroot is not a directory: {sysroot}")
+
+    @property
+    def sandbox(self):
+        return self.root != Path("/")
+
+    def path(self, host_path):
+        p = Path(host_path).expanduser()
+        if not p.is_absolute():
+            p = Path.cwd() / p
+        p = Path(os.path.normpath(str(p)))
+        rel = p.relative_to(p.anchor) if p.anchor else p
+        return self.root / rel
+
+    def confine(self, path):
+        resolved = Path(path).resolve()
+        if self.sandbox and resolved != self.root and self.root not in resolved.parents:
+            raise VbError(
+                f"refusing to touch {path}: it resolves outside the sandbox {self.root}"
+            )
+        return resolved
+
+    def display(self, path):
+        try:
+            rel = Path(path).resolve().relative_to(self.root)
+        except ValueError:
+            return str(path)
+        return "/" if str(rel) == "." else "/" + str(rel)
+
+
+# ---------------------------------------------------------------------------
+# firmware and boot loader
+
+
+def efi_var(host, name):
+    path = host.path(f"/sys/firmware/efi/efivars/{name}-{EFI_GLOBAL_GUID}")
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if len(data) <= 4:
+        return None
+    return data[4]
+
+
+def sbctl_json(host, *argv):
+    if host.sandbox:
+        return None
+    exe = shutil.which("sbctl")
+    if not exe:
+        return None
+    proc = run([exe, "--json", *argv], timeout=15)
+    if proc is None or proc.returncode != 0:
+        return None
+    try:
+        return json.loads(proc.stdout)
+    except (ValueError, TypeError):
+        return None
+
+
+def bootloader_status(host):
+    if host.sandbox:
+        return None
+    exe = shutil.which("bootctl")
+    if not exe:
+        return None
+    proc = run([exe, "status"], timeout=15)
+    if proc is None:
+        return None
+    text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    info = {"product": None, "enroll_keys_feature": None}
+    match = re.search(r"^\s*Product:\s*(.+)$", text, re.MULTILINE)
+    if match:
+        info["product"] = match.group(1).strip()
+    if "Enroll SecureBoot keys" in text:
+        info["enroll_keys_feature"] = True
+    elif "Features:" in text:
+        info["enroll_keys_feature"] = False
+    return info
+
+
+def secure_boot_state(host):
+    enabled = efi_var(host, "SecureBoot")
+    setup = efi_var(host, "SetupMode")
+    state = {
+        "available": enabled is not None,
+        "enabled": None if enabled is None else bool(enabled),
+        "setup_mode": None if setup is None else bool(setup),
+        "source": "efivars" if enabled is not None else None,
+        "sbctl": None,
+        "bootloader": bootloader_status(host),
+    }
+    if enabled is None:
+        status = sbctl_json(host, "status")
+        if status is not None:
+            state.update(
+                {
+                    "available": True,
+                    "enabled": status.get("secure_boot"),
+                    "setup_mode": status.get("setup_mode"),
+                    "source": "sbctl",
+                    "sbctl": status,
+                }
+            )
+    else:
+        state["sbctl"] = sbctl_json(host, "status")
+    return state
+
+
+# ---------------------------------------------------------------------------
+# key discovery
+
+
+def walk_files(root, suffixes, max_depth=6):
+    root = Path(root)
+    if not root.is_dir():
+        return
+    base_depth = len(root.parts)
+    for dirpath, dirnames, filenames in os.walk(root):
+        current = Path(dirpath)
+        depth = len(current.parts) - base_depth
+        if depth >= max_depth:
+            dirnames[:] = []
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        for name in sorted(filenames):
+            if name.lower().endswith(suffixes):
+                yield current / name
+
+
+def certificate_info(cert):
+    openssl = shutil.which("openssl")
+    if not openssl:
+        return {"error": "openssl is not installed"}
+    proc = run(
+        [
+            openssl,
+            "x509",
+            "-in",
+            str(cert),
+            "-noout",
+            "-subject",
+            "-fingerprint",
+            "-sha256",
+            "-serial",
+            "-dates",
+            "-nameopt",
+            "RFC2253",
+        ]
+    )
+    if proc is None or proc.returncode != 0:
+        detail = (proc.stderr.strip().splitlines() or ["openssl did not run"])[0] if proc else "openssl did not run"
+        return {"error": f"cannot read certificate: {detail}"}
+    info = {}
+    for line in proc.stdout.splitlines():
+        key, _, value = line.partition("=")
+        key = key.strip().lower()
+        value = value.strip()
+        if key == "subject":
+            info["subject"] = value
+        elif key == "sha256 fingerprint":
+            info["sha256"] = value
+        elif key == "serial":
+            info["serial"] = value
+        elif key == "notbefore":
+            info["not_before"] = value
+        elif key == "notafter":
+            info["not_after"] = value
+    return info
+
+
+def public_key_pem(kind, path):
+    openssl = shutil.which("openssl")
+    if not openssl:
+        return None
+    if kind == "cert":
+        proc = run([openssl, "x509", "-in", str(path), "-noout", "-pubkey"])
+    else:
+        proc = run(
+            [openssl, "pkey", "-in", str(path), "-pubout", "-passin", "pass:"]
+        )
+    if proc is None or proc.returncode != 0:
+        return None
+    return norm_pem(proc.stdout)
+
+
+def classify_key(path, root):
+    parts = [p.lower() for p in Path(path).parts]
+    role = None
+    for candidate in ("pk", "kek", "db"):
+        if candidate in parts:
+            role = candidate
+            break
+    if role is None:
+        role = Path(path).stem.lower()
+    scope = "custom" if "custom" in parts else "default"
+    return role, scope
+
+
+def inspect_pair(key_path, cert_path):
+    info = {
+        "private_key": str(key_path),
+        "certificate": str(cert_path) if cert_path else None,
+        "key_readable": False,
+        "pair_ok": False,
+    }
+    if cert_path:
+        if os.access(cert_path, os.R_OK):
+            info.update(certificate_info(cert_path))
+        else:
+            info["error"] = "certificate is not readable by this user"
+    else:
+        info["error"] = "no certificate next to the private key"
+    if not os.access(key_path, os.R_OK):
+        info["key_readable"] = False
+        info["error"] = "private key and certificate are not readable by this user (try root)"
+        return info
+    info["key_readable"] = True
+    if not cert_path or not os.access(cert_path, os.R_OK):
+        return info
+    cert_pub = public_key_pem("cert", cert_path)
+    key_pub = public_key_pem("key", key_path)
+    if cert_pub is None:
+        info["error"] = "cannot read the certificate public key"
+    elif key_pub is None:
+        info["error"] = "cannot read the private key (encrypted or wrong format)"
+    else:
+        info["pair_ok"] = cert_pub == key_pub
+        if not info["pair_ok"]:
+            info["error"] = "private key does not match the certificate"
+    return info
+
+
+def discover_keys(host, explicit_dir=None):
+    roots = []
+    if explicit_dir:
+        roots.append(host.path(explicit_dir))
+    env = os.environ.get("VB_SBCTL_DIR")
+    if env:
+        roots.append(host.path(env))
+    roots.append(host.path("/var/lib/sbctl"))
+    roots.append(host.path("/usr/share/secureboot"))
+
+    found = []
+    seen = set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for key in walk_files(root, (".key",)):
+            real = key.resolve()
+            if real in seen:
+                continue
+            seen.add(real)
+            cert = None
+            for suffix in (".pem", ".crt", ".der"):
+                candidate = key.with_suffix(suffix)
+                if candidate.is_file():
+                    cert = candidate
+                    break
+            role, scope = classify_key(key, root)
+            item = inspect_pair(key, cert)
+            item["role"] = role
+            item["scope"] = scope
+            item["root"] = str(root)
+            found.append(item)
+    return found
+
+
+def choose_key(keys, role="db", scope=None):
+    candidates = [
+        k
+        for k in keys
+        if k.get("pair_ok") and k.get("key_readable") and k.get("role") == role
+    ]
+    if scope:
+        candidates = [k for k in candidates if k.get("scope") == scope]
+    default = [k for k in candidates if k.get("scope") != "custom"]
+    pool = default or candidates
+    if not pool:
+        raise VbError(
+            f"no usable {role} key pair found; run `vb keyinfo --show-paths` "
+            "and read vb/docs/security-model.md"
+        )
+    if len(pool) > 1:
+        paths = ", ".join(k["private_key"] for k in pool)
+        raise VbError(f"more than one {role} key pair matches ({paths}); use --key/--cert")
+    return pool[0]
+
+
+# ---------------------------------------------------------------------------
+# signatures
+
+
+def signature_info(path, cert=None):
+    sbverify = shutil.which("sbverify")
+    if not sbverify:
+        return {"checked": False, "signed": None, "error": "sbverify is not installed"}
+    proc = run([sbverify, "--list", str(path)])
+    if proc is None:
+        return {"checked": False, "signed": None, "error": "sbverify did not run"}
+    text = ((proc.stdout or "") + (proc.stderr or "")).lower()
+    if proc.returncode != 0:
+        detail = ((proc.stderr or proc.stdout or "").strip().splitlines() or ["sbverify failed"])[0]
+        return {"checked": True, "signed": None, "returncode": proc.returncode, "error": detail}
+    signed = "no signature table present" not in text and "signature" in text
+    info = {"checked": True, "signed": signed, "returncode": proc.returncode}
+    if signed:
+        subjects = re.findall(r"subject:\s*(.+)", proc.stdout or "", re.IGNORECASE)
+        info["subjects"] = [s.strip() for s in subjects]
+    if cert:
+        verify = run([sbverify, "--cert", str(cert), str(path)])
+        info["verified"] = bool(verify and verify.returncode == 0)
+        if verify and verify.returncode != 0:
+            info["error"] = (verify.stderr or verify.stdout or "").strip()
+    return info
+
+
+# ---------------------------------------------------------------------------
+# kernel configuration
+
+
+def parse_kconfig(path):
+    text = read_text(path)
+    if text is None:
+        raise VbError(f"cannot read kernel config: {path}")
+    values = {}
+    for line in text.splitlines():
+        line = line.strip()
+        set_option = re.match(r"^(CONFIG_[A-Za-z0-9_]+)=(.*)$", line)
+        unset_option = re.match(r"^# (CONFIG_[A-Za-z0-9_]+) is not set$", line)
+        if set_option:
+            name, value = set_option.groups()
+            values[name] = value
+        elif unset_option:
+            values[unset_option.group(1)] = None
+    return values
+
+
+def config_checks(profile, config_path):
+    values = parse_kconfig(config_path)
+    merged = len(values) >= 500
+    checks = []
+    for symbol, expected in profile.get("config", {}).get("required", {}).items():
+        actual = values.get(symbol)
+        if actual == expected:
+            status = "ok"
+        elif actual is None:
+            status = "missing" if merged else "not-in-fragment"
+        else:
+            status = "wrong"
+        checks.append(
+            {
+                "symbol": symbol,
+                "expected": expected,
+                "actual": actual,
+                "status": status,
+            }
+        )
+    inherited = []
+    for symbol, expected in profile.get("config", {}).get("inherited", {}).items():
+        actual = values.get(symbol)
+        inherited.append(
+            {
+                "symbol": symbol,
+                "expected": expected,
+                "actual": actual,
+                "status": "ok" if actual == expected else "check-merged-config",
+            }
+        )
+    return {
+        "path": str(config_path),
+        "kind": "merged" if merged else "fragment",
+        "checks": checks,
+        "inherited": inherited,
+        "missing": [c["symbol"] for c in checks if c["status"] == "missing"],
+        "wrong": [c["symbol"] for c in checks if c["status"] == "wrong"],
+        "not_in_fragment": [c["symbol"] for c in checks if c["status"] == "not-in-fragment"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# model detection
+
+
+def dmi_values(host):
+    out = {}
+    for name in ("sys_vendor", "product_name", "product_family", "board_name"):
+        text = read_text(host.path(f"/sys/class/dmi/id/{name}"))
+        if text and text.strip():
+            out[name] = text.strip()
+    return out
+
+
+def pci_display_devices(host):
+    devices = []
+    bases = [host.path("/sys/bus/pci/devices"), host.path("/sys/class/drm")]
+    seen = set()
+    for base in bases:
+        if not base.is_dir():
+            continue
+        for entry in sorted(base.iterdir()):
+            dev = entry / "device" if entry.name.startswith("card") else entry
+            vendor_path = dev / "vendor"
+            device_path = dev / "device"
+            if not vendor_path.is_file() or not device_path.is_file():
+                continue
+            vendor = parse_hex(read_text(vendor_path))
+            device = parse_hex(read_text(device_path))
+            if not vendor or not device:
+                continue
+            class_path = dev / "class"
+            klass = parse_hex(read_text(class_path)) if class_path.is_file() else None
+            if klass and not klass.startswith("03"):
+                continue
+            identity = (vendor, device)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            devices.append(
+                {
+                    "vendor": vendor,
+                    "device": device,
+                    "id": f"{vendor}:{device}",
+                    "class": klass,
+                    "path": host.display(dev),
+                }
+            )
+    return devices
+
+
+def load_profiles(directory=None):
+    path = Path(directory) if directory else PROFILE_DIR
+    if not path.is_dir():
+        raise VbError(f"profile directory does not exist: {path}")
+    profiles = []
+    for item in sorted(path.glob("*.json")):
+        try:
+            data = json.loads(item.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise VbError(f"cannot read profile {item}: {exc}")
+        data["_path"] = str(item)
+        profiles.append(data)
+    if not profiles:
+        raise VbError(f"no profiles in {path}")
+    return profiles
+
+
+def detect_model(host, profiles):
+    pci = pci_display_devices(host)
+    dmi = dmi_values(host)
+    dmi_blob = " ".join(dmi.values()).casefold()
+    evidence = []
+    scores = {}
+    warnings = []
+
+    for profile in profiles:
+        pid = profile.get("id", "?")
+        score = 0
+        matched = False
+        for want in profile.get("detect", {}).get("pci", []):
+            for have in pci:
+                if have["vendor"] == want["vendor"].lower() and have["device"] == want["device"].lower():
+                    score += 100
+                    matched = True
+                    evidence.append(
+                        {
+                            "profile": pid,
+                            "source": "pci",
+                            "value": have["id"],
+                            "path": have["path"],
+                        }
+                    )
+        for token in profile.get("detect", {}).get("dmi_tokens", []):
+            if token.casefold() in dmi_blob:
+                score += 50
+                matched = True
+                evidence.append(
+                    {"profile": pid, "source": "dmi", "value": token, "path": "/sys/class/dmi/id"}
+                )
+        if matched:
+            scores[pid] = score
+
+    if not scores:
+        return {
+            "model": "unknown",
+            "confidence": "none",
+            "evidence": [],
+            "pci": pci,
+            "dmi": dmi,
+            "warnings": ["no Steam Deck LCD/OLED PCI or DMI signature was found"],
+        }
+
+    ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+    best, best_score = ranked[0]
+    if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+        warnings.append("PCI/DMI evidence matches more than one profile")
+        return {
+            "model": "ambiguous",
+            "confidence": "conflict",
+            "evidence": evidence,
+            "pci": pci,
+            "dmi": dmi,
+            "warnings": warnings,
+        }
+
+    pci_match = any(e["profile"] == best and e["source"] == "pci" for e in evidence)
+    dmi_match = any(e["profile"] == best and e["source"] == "dmi" for e in evidence)
+    confidence = "pci" if pci_match and dmi_match else ("pci" if pci_match else "dmi")
+    if pci_match and dmi_match:
+        for other in profiles:
+            if other.get("id") != best and any(
+                token.casefold() in dmi_blob for token in other.get("detect", {}).get("dmi_tokens", [])
+            ):
+                warnings.append(f"DMI also mentions {other.get('codename', other.get('id'))}")
+    return {
+        "model": best,
+        "confidence": confidence,
+        "evidence": evidence,
+        "pci": pci,
+        "dmi": dmi,
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# backups
+
+
+def backup_dir_for(host, target, explicit=None):
+    if explicit:
+        return host.confine(host.path(explicit))
+    return target.parent / BACKUP_DIR_NAME
+
+
+def manifest_rows(backup_dir):
+    rows = []
+    if not backup_dir.is_dir():
+        return rows
+    for path in sorted(backup_dir.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if data.get("schema") == SCHEMA and data.get("tool", "").startswith(TOOL + "/"):
+            data["_manifest"] = str(path)
+            rows.append(data)
+    rows.sort(key=lambda r: r.get("created", ""))
+    return rows
+
+
+def make_backup(host, target, backup_dir, key, original_hash):
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(backup_dir, 0o700)
+    stamp = now_utc().strftime("%Y%m%dT%H%M%SZ")
+    base = f"{target.name}.{stamp}"
+    counter = 0
+    while True:
+        suffix = "" if counter == 0 else f"-{counter}"
+        backup = backup_dir / f"{base}{suffix}.bak"
+        manifest = backup_dir / f"{base}{suffix}.json"
+        if not backup.exists() and not manifest.exists():
+            break
+        counter += 1
+    shutil.copy2(target, backup)
+    os.chmod(backup, stat.S_IMODE(target.stat().st_mode))
+    info = {
+        "schema": SCHEMA,
+        "tool": f"{TOOL}/{VERSION}",
+        "created": iso_now(),
+        "original": host.display(target),
+        "original_real": str(target),
+        "backup": str(backup),
+        "original_sha256": original_hash,
+        "signed_sha256": original_hash,
+        "original_mode": oct(stat.S_IMODE(target.stat().st_mode)),
+        "key": host.display(key["private_key"]),
+        "certificate": host.display(key["certificate"]) if key.get("certificate") else None,
+        "cert_sha256": key.get("sha256"),
+        "key_role": key.get("role"),
+        "key_scope": key.get("scope"),
+    }
+    write_json_atomic(manifest, info)
+    return backup, manifest, info
+
+
+def sign_one(host, target_arg, key, backup_dir_arg, apply, force):
+    target = host.confine(host.path(target_arg))
+    state = file_state(target)
+    if state.get("exists") is None:
+        raise VbError(f"cannot inspect {host.display(target)}: {state.get('error')}")
+    if not state.get("exists"):
+        raise VbError(f"not a regular file: {host.display(target)}")
+    original_hash = sha256_file(target)
+    sig = signature_info(target)
+    record = {
+        "path": host.display(target),
+        "original_sha256": original_hash,
+        "already_signed": sig.get("signed"),
+        "action": "would-sign",
+    }
+    if sig.get("signed") and not force:
+        record["action"] = "skip"
+        record["reason"] = "already has a signature; use --force to replace it"
+        return record
+
+    backup_dir = backup_dir_for(host, target, backup_dir_arg)
+    if not apply:
+        record["backup_dir"] = host.display(backup_dir)
+        record["key"] = host.display(key["private_key"])
+        record["certificate"] = host.display(key["certificate"])
+        return record
+
+    sbsign = shutil.which("sbsign")
+    sbverify = shutil.which("sbverify")
+    if not sbsign or not sbverify:
+        raise VbError("sbsign and sbverify are required to sign")
+    if not os.access(target, os.W_OK):
+        raise VbError(f"not writable: {host.display(target)} (run as root or use a writable copy)")
+
+    backup, manifest, info = make_backup(host, target, backup_dir, key, original_hash)
+    record["backup"] = host.display(backup)
+    record["manifest"] = host.display(manifest)
+    tmp = target.with_name(target.name + f".vb-{os.getpid()}.tmp")
+    try:
+        proc = run(
+            [
+                sbsign,
+                "--key",
+                key["private_key"],
+                "--cert",
+                key["certificate"],
+                "--output",
+                str(tmp),
+                str(target),
+            ],
+            timeout=120,
+        )
+        if proc is None or proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "sbsign failed").strip() if proc else "sbsign did not run"
+            raise VbError(f"signing {host.display(target)} failed: {detail}")
+        verify = run([sbverify, "--cert", key["certificate"], str(tmp)], timeout=60)
+        if verify is None or verify.returncode != 0:
+            detail = (verify.stderr or verify.stdout or "verification failed").strip() if verify else "sbverify did not run"
+            raise VbError(f"signature check failed for {host.display(target)}: {detail}")
+        os.replace(tmp, target)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    record["action"] = "signed"
+    record["signed_sha256"] = sha256_file(target)
+    info["signed_sha256"] = record["signed_sha256"]
+    write_json_atomic(manifest, info)
+    return record
+
+
+def rollback_one(host, target_arg, backup_dir_arg, apply, force):
+    target = host.confine(host.path(target_arg))
+    backup_dir = backup_dir_for(host, target, backup_dir_arg)
+    rows = [
+        row
+        for row in manifest_rows(backup_dir)
+        if Path(row.get("original_real", "")) == target
+    ]
+    if not rows:
+        raise VbError(f"no vb backup for {host.display(target)} in {host.display(backup_dir)}")
+    row = rows[-1]
+    backup = Path(row["backup"])
+    if not backup.is_file():
+        raise VbError(f"backup file is missing: {backup}")
+    current_hash = sha256_file(backup)
+    if current_hash != row.get("original_sha256"):
+        raise VbError(f"backup is damaged: {backup} does not match its manifest")
+    state = file_state(target)
+    if state.get("exists") is None:
+        raise VbError(f"cannot inspect {host.display(target)}: {state.get('error')}")
+    current = sha256_file(target) if state.get("exists") else None
+    if current is not None and current != row.get("signed_sha256") and not force:
+        raise VbError(
+            f"{host.display(target)} changed since vb signed it; "
+            "use --force only after checking what changed"
+        )
+    record = {
+        "path": host.display(target),
+        "backup": host.display(backup),
+        "created": row.get("created"),
+        "action": "would-restore",
+    }
+    if not apply:
+        return record
+    tmp = target.with_name(target.name + f".vb-rollback-{os.getpid()}.tmp")
+    try:
+        shutil.copy2(backup, tmp)
+        os.chmod(tmp, int(row["original_mode"], 8))
+        if sha256_file(tmp) != row["original_sha256"]:
+            raise VbError("restored copy does not match the backup hash")
+        os.replace(tmp, target)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    record["action"] = "restored"
+    record["sha256"] = sha256_file(target)
+    return record
+
+
+# ---------------------------------------------------------------------------
+# reporting
+
+
+def tool_paths():
+    return {
+        name: shutil.which(name)
+        for name in ("python3", "sbsign", "sbverify", "sbctl", "bootctl", "openssl", "objcopy", "ukify")
+    }
+
+
+def host_info(host):
+    info = {
+        "uid": os.geteuid(),
+        "kernel": os.uname().release,
+        "os": None,
+    }
+    os_release = read_text(host.path("/etc/os-release")) or read_text("/etc/os-release")
+    if os_release:
+        for line in os_release.splitlines():
+            if line.startswith("PRETTY_NAME="):
+                info["os"] = line.split("=", 1)[1].strip().strip('"')
+                break
+    return info
+
+
+def managed_files(host):
+    path = host.path("/var/lib/sbctl/files.json")
+    text = read_text(path)
+    rows = []
+    if text:
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = {}
+        for entry in data.values():
+            for field in ("file", "output_file"):
+                value = entry.get(field) if isinstance(entry, dict) else None
+                if value:
+                    rows.append(value)
+    seen = set()
+    out = []
+    for value in rows:
+        real = host.path(value)
+        if str(real) in seen:
+            continue
+        seen.add(str(real))
+        item = {"path": host.display(real)}
+        state = file_state(real)
+        item.update({k: v for k, v in state.items() if k != "mode"})
+        if item.get("exists"):
+            item["signature"] = signature_info(real)
+        out.append(item)
+    return out
+
+
+def build_status(host, profile_dir, config_path, merged=None):
+    profiles = load_profiles(profile_dir)
+    keys = discover_keys(host)
+    model = detect_model(host, profiles)
+    profile = next((p for p in profiles if p.get("id") == model["model"]), None)
+    config_path = Path(config_path) if config_path else DEFAULT_CONFIG
+    config = config_checks(profile, config_path) if profile else None
+
+    warnings = []
+    errors = []
+    sb = secure_boot_state(host)
+    tools = tool_paths()
+    if not sb["available"]:
+        warnings.append("Secure Boot state is not available (no efivars and no sbctl)")
+    elif sb["enabled"] is False:
+        warnings.append("Secure Boot is disabled in firmware")
+    if sb.get("setup_mode"):
+        warnings.append("firmware is in Setup Mode; keys are not enforcing yet")
+    sbctl = sb.get("sbctl") or {}
+    for quirk in sbctl.get("firmware_quirks", []) or []:
+        warnings.append(
+            f"firmware quirk {quirk.get('id')} ({quirk.get('severity')}): {quirk.get('name')}"
+        )
+    if not keys:
+        warnings.append("no sbctl-style key pair was found in the usual locations")
+    for key in keys:
+        if key.get("error"):
+            warnings.append(f"{key.get('role')} key: {key['error']}")
+    if not tools.get("sbsign") or not tools.get("sbverify"):
+        warnings.append("sbsign/sbverify are not both installed; signing is unavailable")
+    if not tools.get("ukify"):
+        warnings.append("ukify is not installed; UKI signing with systemd is unavailable")
+    if model["model"] == "unknown":
+        warnings.append("this machine does not look like a Steam Deck; no hardware claim is made")
+    elif model["model"] == "ambiguous":
+        warnings.append("Steam Deck model detection is ambiguous")
+    warnings.extend(model.get("warnings", []))
+    if config:
+        if config["missing"]:
+            errors.append(
+                "kernel config is missing required options: " + ", ".join(config["missing"])
+            )
+        if config["wrong"]:
+            errors.append(
+                "kernel config has wrong values: " + ", ".join(config["wrong"])
+            )
+
+    return {
+        "schema": SCHEMA,
+        "tool": {"name": TOOL, "version": VERSION},
+        "generated": iso_now(),
+        "sysroot": str(host.root),
+        "sandbox": host.sandbox,
+        "host": host_info(host),
+        "tools": tools,
+        "secure_boot": sb,
+        "keys": keys,
+        "managed_files": managed_files(host),
+        "model": model,
+        "profile": {
+            "id": profile.get("id"),
+            "name": profile.get("name"),
+            "status": profile.get("status"),
+        }
+        if profile
+        else None,
+        "config": config,
+        "warnings": warnings,
+        "errors": errors,
+    }
+
+
+def print_status(report):
+    host = report["host"]
+    sb = report["secure_boot"]
+    print(f"vb {VERSION} - Verified Boot helper (read-only)")
+    print(f"  sysroot       {report['sysroot']}{'  (sandbox)' if report['sandbox'] else ''}")
+    print(f"  host          {host.get('os') or '?'}  kernel {host.get('kernel')}")
+    print(f"  uid           {host.get('uid')}")
+
+    print("\nSecure Boot")
+    if sb.get("available"):
+        state = "enabled" if sb.get("enabled") else "disabled"
+        setup = "yes" if sb.get("setup_mode") else "no"
+        print(f"  firmware      {state}   setup mode: {setup}   source: {sb.get('source')}")
+    else:
+        print("  firmware      state unavailable")
+    boot = sb.get("bootloader")
+    if boot and boot.get("product"):
+        extra = ""
+        if boot.get("enroll_keys_feature") is not None:
+            extra = "   key enrollment: " + ("yes" if boot["enroll_keys_feature"] else "no")
+        print(f"  bootloader    {boot['product']}{extra}")
+    sbctl = sb.get("sbctl") or {}
+    if sbctl:
+        quirks = sbctl.get("firmware_quirks") or []
+        print(
+            f"  sbctl         installed={sbctl.get('installed')} "
+            f"vendors={len(sbctl.get('vendors') or [])} quirks={len(quirks)}"
+        )
+
+    print("\nMachine")
+    model = report["model"]
+    print(f"  model         {model['model']}   confidence: {model['confidence']}")
+    for ev in model.get("evidence", []):
+        print(f"    evidence    {ev['source']}: {ev['value']}  ({ev['path']})")
+    if model.get("pci"):
+        print("  pci display   " + ", ".join(d["id"] for d in model["pci"]))
+    if model.get("dmi"):
+        joined = ", ".join(f"{k}={v}" for k, v in sorted(model["dmi"].items()))
+        print(f"  dmi           {joined}")
+    if report["profile"]:
+        print(f"  profile       {report['profile']['id']}  status: {report['profile']['status']}")
+
+    print("\nSigning keys (paths only; private material is never printed)")
+    if not report["keys"]:
+        print("  none discovered")
+    for key in report["keys"]:
+        scope = key.get("scope", "?")
+        role = key.get("role", "?")
+        subject = key.get("subject", "?")
+        fingerprint = key.get("sha256", "?")
+        readable = "readable" if key.get("key_readable") else "not readable"
+        pair = "pair ok" if key.get("pair_ok") else "pair NOT ok"
+        line = f"  {role:<4} {scope:<8} {subject}  {fingerprint}  {readable}, {pair}"
+        print(line)
+        if key.get("error"):
+            print(f"       note: {key['error']}")
+
+    managed = report["managed_files"]
+    print("\nFiles registered with sbctl")
+    if not managed:
+        print("  none")
+    for item in managed:
+        sig = item.get("signature") or {}
+        if item.get("exists") is None:
+            state = item.get("error", "not inspectable")
+        elif item.get("exists") is False:
+            state = "missing"
+        elif sig.get("signed") is True:
+            state = "signed"
+            if sig.get("verified") is not None:
+                state += ", verified" if sig["verified"] else ", NOT verified"
+        elif sig.get("signed") is False:
+            state = "unsigned"
+        else:
+            state = "not checked"
+        print(f"  {item['path']}  {state}")
+
+    config = report.get("config")
+    if config:
+        print(f"\nKernel config ({config['kind']}): {config['path']}")
+        for check in config["checks"]:
+            if check["status"] != "ok":
+                print(
+                    f"  {check['status']:<15} {check['symbol']} "
+                    f"(want {check['expected']}, have {check['actual'] or 'not set'})"
+                )
+        ok = sum(1 for c in config["checks"] if c["status"] == "ok")
+        print(f"  {ok}/{len(config['checks'])} required options satisfied")
+        if config["not_in_fragment"]:
+            print(
+                "  note: options absent from the fragment are inherited from Ubuntu's "
+                "generic config; check a merged .config before claiming coverage"
+            )
+
+    if report["warnings"]:
+        print("\nWarnings")
+        for warning in report["warnings"]:
+            print(f"  - {warning}")
+    if report["errors"]:
+        print("\nErrors")
+        for error in report["errors"]:
+            print(f"  - {error}")
+
+
+# ---------------------------------------------------------------------------
+# commands
+
+
+def cmd_status(args):
+    host = Host(args.sysroot)
+    report = build_status(host, args.profile_dir, args.config)
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print_status(report)
+    if args.strict and (report["errors"] or report["config"] and report["config"]["wrong"]):
+        return 1
+    return 0
+
+
+def cmd_models(args):
+    profiles = load_profiles(args.profile_dir)
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "profiles": profiles}, indent=2, sort_keys=True))
+        return 0
+    print("Steam Deck profiles in this repository (all hardware claims are UNVERIFIED)")
+    for profile in profiles:
+        hw = profile.get("hardware", {})
+        gpu = hw.get("gpu", {}).get("pci", "?")
+        wifi = hw.get("wifi", {}).get("pci", "?")
+        bt = hw.get("bluetooth", {}).get("usb", "?")
+        audio = hw.get("audio", {}).get("pci", "?")
+        print(f"\n  {profile.get('id')}  {profile.get('name')}")
+        print(f"    status        {profile.get('status')}")
+        print(f"    GPU           {gpu}")
+        print(f"    Wi-Fi         {wifi}")
+        print(f"    Bluetooth     {bt}")
+        print(f"    Audio         {audio}")
+        print(f"    detection     PCI {[d['vendor'] + ':' + d['device'] for d in profile.get('detect', {}).get('pci', [])]}"
+              f"  DMI {profile.get('detect', {}).get('dmi_tokens', [])}")
+        print(f"    sources       {len(profile.get('sources', []))}")
+    print("\nRead vb/docs/steamdeck-hardware.md for the per-component evidence and gaps.")
+    return 0
+
+
+def cmd_keyinfo(args):
+    host = Host(args.sysroot)
+    keys = discover_keys(host, args.sbctl_dir)
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "keys": keys}, indent=2, sort_keys=True))
+        return 0
+    if not keys:
+        print("vb: no sbctl-style key pair found")
+        return 1
+    for key in keys:
+        print(
+            f"{key.get('role')}  {key.get('scope')}  "
+            f"{key.get('subject', '?')}  {key.get('sha256', '?')}"
+        )
+        if args.show_paths:
+            print(f"    key     {key.get('private_key')}")
+            print(f"    cert    {key.get('certificate')}")
+        print(
+            f"    readable={key.get('key_readable')} pair_ok={key.get('pair_ok')}"
+        )
+        if key.get("error"):
+            print(f"    note: {key['error']}")
+    return 0
+
+
+def target_files(args):
+    files = list(args.files)
+    if args.sbctl_managed:
+        host = Host(args.sysroot)
+        for item in managed_files(host):
+            if item.get("exists"):
+                files.append(item["path"])
+    if not files:
+        raise VbError("give one or more files, or --sbctl-managed")
+    return files
+
+
+def cmd_sign(args, apply):
+    host = Host(args.sysroot)
+    files = target_files(args)
+    if args.key:
+        if not args.cert:
+            raise VbError("--key needs --cert")
+        key = inspect_pair(host.confine(host.path(args.key)), host.confine(host.path(args.cert)))
+        key.update({"role": "db", "scope": "explicit"})
+        if not key.get("pair_ok") or not key.get("key_readable"):
+            raise VbError("the explicitly given key/certificate pair is not usable")
+    else:
+        keys = discover_keys(host, args.sbctl_dir)
+        key = choose_key(keys, role=args.role, scope=args.scope)
+
+    records = []
+    for target in files:
+        records.append(
+            sign_one(host, target, key, args.backup_dir, apply=apply, force=args.force)
+        )
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "apply": apply, "records": records}, indent=2, sort_keys=True))
+    else:
+        mode = "signed" if apply else "dry run (add --apply to write)"
+        print(f"vb sign: {mode}")
+        for record in records:
+            line = f"  {record['action']:<12} {record['path']}"
+            if record.get("reason"):
+                line += f"  ({record['reason']})"
+            print(line)
+            if record.get("backup"):
+                print(f"    backup      {record['backup']}")
+            if record.get("manifest"):
+                print(f"    manifest    {record['manifest']}")
+        if not apply:
+            print("\nNo file was changed. Review the list, then re-run with --apply.")
+    return 0
+
+
+def cmd_rollback(args):
+    host = Host(args.sysroot)
+    if args.list:
+        if args.backup_dir:
+            backup_dir = host.confine(host.path(args.backup_dir))
+        elif args.file:
+            target = host.confine(host.path(args.file))
+            backup_dir = backup_dir_for(host, target, None)
+        else:
+            raise VbError("--list needs a file or --backup-dir")
+        rows = manifest_rows(backup_dir)
+        for row in rows:
+            print(f"{row.get('created')}  {row.get('original')}  -> {row.get('backup')}")
+        return 0
+    if not args.file:
+        raise VbError("give the file to restore, or --list --backup-dir DIR")
+    record = rollback_one(
+        host, args.file, args.backup_dir, apply=args.apply, force=args.force
+    )
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "apply": args.apply, "record": record}, indent=2, sort_keys=True))
+    else:
+        print(f"vb rollback: {record['action']}  {record['path']}")
+        print(f"  from        {record['backup']}")
+        if not args.apply:
+            print("\nNo file was changed. Re-run with --apply to restore.")
+    return 0
+
+
+def cmd_backups(args):
+    host = Host(args.sysroot)
+    if args.file:
+        target = host.confine(host.path(args.file))
+        directory = backup_dir_for(host, target, args.backup_dir)
+    elif args.backup_dir:
+        directory = host.confine(host.path(args.backup_dir))
+    else:
+        raise VbError("give a file or --backup-dir")
+    rows = manifest_rows(directory)
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "directory": str(directory), "backups": rows}, indent=2, sort_keys=True))
+        return 0
+    if not rows:
+        print(f"vb: no backups in {host.display(directory)}")
+        return 0
+    for row in rows:
+        print(f"{row.get('created')}  {row.get('original')}")
+        print(f"  backup      {row.get('backup')}")
+        print(f"  sha256      {row.get('original_sha256')}")
+    return 0
+
+
+def cmd_verify(args):
+    host = Host(args.sysroot)
+    files = target_files(args)
+    cert = host.confine(host.path(args.cert)) if args.cert else None
+    records = []
+    bad = 0
+    for target in files:
+        path = host.confine(host.path(target))
+        info = signature_info(path, cert=cert)
+        record = {"path": host.display(path), **info}
+        records.append(record)
+        if info.get("signed") is not True or (cert and info.get("verified") is not True):
+            bad += 1
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "records": records}, indent=2, sort_keys=True))
+    else:
+        for record in records:
+            state = "signed" if record.get("signed") else "unsigned"
+            if record.get("verified") is not None:
+                state += ", verified" if record["verified"] else ", NOT verified"
+            print(f"  {record['path']}  {state}")
+            if record.get("error"):
+                print(f"    note: {record['error']}")
+    return 1 if bad else 0
+
+
+def enroll_plan():
+    return {
+        "warning": (
+            "Enrollment writes the firmware db/KEK/PK. A mistake can stop the "
+            "machine from booting. vb never runs it for you."
+        ),
+        "before": [
+            "confirm the firmware can enter Setup Mode and clear keys",
+            "keep a recovery USB and know the firmware reset procedure",
+            "run `sbctl status` and `sbctl list-enrolled-keys`",
+        ],
+        "commands": [
+            "sbctl enroll-keys -m",
+            "sbctl enroll-keys -m -c",
+        ],
+        "after": [
+            "sbctl status",
+            "sbctl verify",
+            "vb status",
+        ],
+    }
+
+
+def cmd_enroll(args):
+    plan = enroll_plan()
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "apply": False, "plan": plan}, indent=2, sort_keys=True))
+    else:
+        print("vb enroll: read-only by design")
+        print(f"  ! {plan['warning']}")
+        print("\nBefore enrolling:")
+        for item in plan["before"]:
+            print(f"  - {item}")
+        print("\nRun one of these yourself, after reading vb/docs/security-model.md:")
+        for command in plan["commands"]:
+            print(f"  {command}")
+        print("\nThen check:")
+        for item in plan["after"]:
+            print(f"  - {item}")
+    if args.apply:
+        print(
+            "vb: refusing --apply: vb does not enroll keys. Run the printed command yourself.",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
+def cmd_doctor(args):
+    host = Host(args.sysroot)
+    tools = tool_paths()
+    required = ("python3", "sbsign", "sbverify", "openssl")
+    missing = [name for name in required if not tools.get(name)]
+    sb = secure_boot_state(host)
+    boot = sb.get("bootloader")
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "schema": SCHEMA,
+                    "tools": tools,
+                    "secure_boot": sb,
+                    "missing": missing,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 1 if missing else 0
+    print(f"vb doctor - {host.display(host.root)}")
+    for name, path in tools.items():
+        state = path or "not found"
+        print(f"  {name:<10} {state}")
+    print(f"  efivars    {'yes' if sb['available'] else 'no'}")
+    if sb.get("available"):
+        print(f"  secureboot {'enabled' if sb['enabled'] else 'disabled'}  setup_mode={sb['setup_mode']}")
+    if not tools.get("ukify"):
+        print("  note       ukify is absent: systemd UKI signing will need systemd-ukify")
+    if boot:
+        print(f"  bootloader {boot.get('product') or '?'}")
+    return 1 if missing else 0
+
+
+def selftest_checks():
+    checks = []
+    profiles = load_profiles()
+    ids = [p.get("id") for p in profiles]
+    if len(ids) != len(set(ids)):
+        raise VbError("duplicate profile ids")
+    checks.append(f"{len(profiles)} profiles, unique ids")
+    for profile in profiles:
+        if profile.get("schema") != SCHEMA:
+            raise VbError(f"{profile.get('id')}: wrong schema")
+        if not profile.get("detect", {}).get("pci"):
+            raise VbError(f"{profile.get('id')}: no PCI detection rule")
+        for rule in profile["detect"]["pci"]:
+            for field in ("vendor", "device"):
+                if not re.fullmatch(r"[0-9a-f]{4}", str(rule.get(field, ""))):
+                    raise VbError(f"{profile.get('id')}: bad {field} id {rule.get(field)!r}")
+        if profile.get("status") != "UNVERIFIED":
+            raise VbError(f"{profile.get('id')}: hardware status must stay UNVERIFIED until tested")
+    checks.append("PCI ids are four hex digits; hardware status is UNVERIFIED")
+    plan = enroll_plan()
+    if not plan["commands"] or any("enroll-keys" not in c for c in plan["commands"]):
+        raise VbError("enroll plan is not a manual command list")
+    checks.append("enroll plan is manual only")
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside_tmp:
+        root = Path(tmp)
+        sandbox = Host(root)
+        inside = sandbox.path("/etc/hostname")
+        if root not in inside.parents:
+            raise VbError("sysroot mapping escaped the root")
+        outside = Path(outside_tmp)
+        link = root / "escape"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except OSError:
+            pass
+        else:
+            try:
+                sandbox.confine(link / "file")
+            except VbError:
+                pass
+            else:
+                raise VbError("symlink escape was not refused")
+    checks.append("sysroot mapping and symlink confinement")
+    for path in list(HERE.rglob("*")) + list((REPO / "keys").rglob("*")):
+        if path.is_file() and path.suffix in (".key", ".pem"):
+            text = read_text(path, limit=200_000) or ""
+            if "PRIVATE KEY" in text:
+                raise VbError(f"private key material in the repository: {path}")
+    checks.append("no private key material in vb/ or keys/")
+    return checks
+
+
+def cmd_selftest(args):
+    try:
+        checks = selftest_checks()
+    except VbError as exc:
+        print(f"vb selftest: FAIL: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "ok": True, "checks": checks}, indent=2))
+    else:
+        for check in checks:
+            print(f"  ok  {check}")
+        print("vb selftest: ok")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# argument parsing
+
+
+def build_parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--sysroot", default=argparse.SUPPRESS, help="resolve host paths under this directory")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="machine-readable output")
+
+    parser = argparse.ArgumentParser(
+        prog="vb",
+        description="read-only-first Verified Boot helper for the Raye kernel",
+    )
+    parser.add_argument("--sysroot", default=os.environ.get("VB_SYSROOT", "/"))
+    parser.add_argument("--json", action="store_true")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("status", parents=[common], help="show Secure Boot, keys, model and config coverage")
+    p.add_argument("--strict", action="store_true", help="exit 1 on config errors")
+    p.add_argument("--config", help="kernel fragment or merged .config (default: config/raye.config)")
+    p.add_argument("--profile-dir", default=str(PROFILE_DIR))
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("models", parents=[common], help="list Steam Deck LCD/OLED profiles")
+    p.add_argument("--profile-dir", default=str(PROFILE_DIR))
+    p.set_defaults(func=cmd_models)
+
+    p = sub.add_parser("keyinfo", parents=[common], help="list discovered signing key pairs")
+    p.add_argument("--sbctl-dir", help="extra sbctl root to search")
+    p.add_argument("--show-paths", action="store_true")
+    p.set_defaults(func=cmd_keyinfo)
+
+    p = sub.add_parser("sign", parents=[common], help="sign EFI images (dry run unless --apply)")
+    p.add_argument("files", nargs="*")
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--force", action="store_true", help="replace an existing signature")
+    p.add_argument("--key")
+    p.add_argument("--cert")
+    p.add_argument("--role", default="db")
+    p.add_argument("--scope", choices=("default", "custom"))
+    p.add_argument("--sbctl-dir")
+    p.add_argument("--backup-dir")
+    p.add_argument("--sbctl-managed", action="store_true", help="sign files registered in /var/lib/sbctl/files.json")
+    p.set_defaults(func=lambda args: cmd_sign(args, apply=args.apply))
+
+    p = sub.add_parser("plan", parents=[common], help="alias for sign without --apply")
+    p.add_argument("files", nargs="*")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--key")
+    p.add_argument("--cert")
+    p.add_argument("--role", default="db")
+    p.add_argument("--scope", choices=("default", "custom"))
+    p.add_argument("--sbctl-dir")
+    p.add_argument("--backup-dir")
+    p.add_argument("--sbctl-managed", action="store_true")
+    p.set_defaults(func=lambda args: cmd_sign(args, apply=False))
+
+    p = sub.add_parser("rollback", parents=[common], help="restore the last vb backup (dry run unless --apply)")
+    p.add_argument("file", nargs="?")
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--backup-dir")
+    p.add_argument("--list", action="store_true")
+    p.set_defaults(func=cmd_rollback)
+
+    p = sub.add_parser("backups", parents=[common], help="list vb backups")
+    p.add_argument("file", nargs="?")
+    p.add_argument("--backup-dir")
+    p.set_defaults(func=cmd_backups)
+
+    p = sub.add_parser("verify", parents=[common], help="check signatures without changing anything")
+    p.add_argument("files", nargs="*")
+    p.add_argument("--cert")
+    p.add_argument("--sbctl-managed", action="store_true")
+    p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("enroll", parents=[common], help="print the manual enrollment procedure (never runs it)")
+    p.add_argument("--apply", action="store_true")
+    p.set_defaults(func=cmd_enroll)
+
+    p = sub.add_parser("doctor", parents=[common], help="check the tools and firmware state")
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("selftest", parents=[common], help="run the offline checks used by CI")
+    p.set_defaults(func=cmd_selftest)
+
+    p = sub.add_parser("version", parents=[common], help="print the tool version")
+    p.set_defaults(func=lambda args: (print(f"{TOOL} {VERSION}"), 0)[1])
+
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except VbError as exc:
+        if getattr(args, "json", False):
+            print(json.dumps({"schema": SCHEMA, "error": str(exc)}, indent=2))
+        print(f"vb: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"vb: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("vb: interrupted", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

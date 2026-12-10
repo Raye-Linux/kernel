@@ -15,10 +15,10 @@ No component is promoted to VERIFIED solely because a patch or kernel option exi
 | Patch application | Patches 0019-0022 exist; existing tests exercise patch structure and guarded application | PARTIALLY VERIFIED | Apply against the exact Ubuntu source revision and run the full build test |
 | AMDGPU | `CONFIG_DRM_AMDGPU=m` in `config/raye.config` | UNVERIFIED | LCD/OLED boot, Vulkan/OpenGL, modesetting, external display and suspend/resume tests |
 | Embedded controller/EC | Steam Deck MFD, sensor and LED patches plus module options | UNVERIFIED | Hardware logs and controller/LED/thermal/battery function tests |
-| Audio | ACP5x, Vangogh, CS35L41, NAU8821 and ES8316 module options | UNVERIFIED | LCD/OLED playback, microphone, headset and volume/mute tests |
+| Audio | ACP5x/Vangogh for LCD; SOF Vangogh for OLED (the four SOF symbols are not in `config/raye.config`); CS35L41/NAU8821 options | UNVERIFIED | LCD/OLED playback, microphone, headset and volume/mute tests, including after suspend |
 | Wi-Fi/Bluetooth | RTW88/Qualcomm and Bluetooth module options | UNVERIFIED | Physical adapter association, reconnect, Bluetooth HID/audio and suspend/resume tests |
 | SD card | SDHCI module options | UNVERIFIED | Mount, hotplug and suspend/resume tests |
-| Touchscreen | Goodix and I2C HID module options | UNVERIFIED | LCD touch and OLED touch response tests |
+| Touchscreen | FocalTech FTS3528 over I2C-HID (`i2c_hid_acpi`); the Goodix option is not the Deck controller | UNVERIFIED | LCD touch and OLED touch response tests |
 | USB-C/dock | Steam Deck extcon patch and ACPI support | UNVERIFIED | USB-C, DP/HDMI dock, MST/EDID, charging and hotplug tests |
 | Suspend/resume | `CONFIG_AMD_PMC=m` and IOMMU/EAC configuration | UNVERIFIED | Repeated S0ix suspend/resume with peripherals and dock attached |
 | Gamescope/Steam session | No gamescope-session implementation or unit is in this repository | UNVERIFIED | Primary SteamOS session source and Raye package/session tests |
@@ -39,6 +39,37 @@ The repository's EAC build-policy checker verifies a merged `.config` and the bu
 - measured boot PCR values are acceptable;
 - Epic or a protected game's publisher approves Raye;
 - SteamOS or Steam Deck compatibility at runtime.
+
+## vb/ audit (2026-12-06)
+
+The requested `vb/` component did not exist in this repository or in the
+`mrmariixx/kernel` git history. A new, self-contained component
+was added at `vb/`. It is read-only by default, never generates or
+enrolls keys, discovers sbctl key paths instead of hard-coding them,
+detects LCD/OLED from PCI `1002:163f` / `1002:1435` with DMI fallback,
+and signs only with `--apply`, after a backup and an `sbverify` check.
+
+What the audit found:
+
+- The fragment enables the legacy ACP5x audio path but not the SOF path
+  the Steam Deck OLED commit uses. `vb status` reports
+  `CONFIG_SND_SOC_AMD_SOF_MACH`,
+  `CONFIG_SND_SOC_SOF_AMD_TOPLEVEL`,
+  `CONFIG_SND_SOC_SOF_AMD_VANGOGH` and `CONFIG_SND_SOC_SOF_PCI` as
+  `not-in-fragment` for the OLED profile. An opt-in, untested fragment
+  is at `vb/config/steamdeck-oled-audio.config`.
+- The touchscreen is a FocalTech FTS3528 over I2C-HID, not a Goodix
+  device; `CONFIG_TOUCHSCREEN_GOODIX` does not enable it.
+- On the development host, `ukify` was absent, so UKI signing was not
+  exercised. `bootctl` 262 supports
+  `--secure-boot-auto-enroll=BOOL`; `vb` never calls it.
+- The host's sbctl keys are root-only. `vb` reports them as "not
+  readable by this user", not as missing.
+
+None of this changes a hardware status. LCD and OLED remain
+**UNVERIFIED** until a physical Deck report includes the fields below.
+Details: `vb/docs/steamdeck-hardware.md`,
+`vb/docs/test-results.md`, `vb/docs/security-model.md`.
 
 ## Adding a hardware result
 
