@@ -57,3 +57,12 @@ def test_series_applies_in_order(tmp_path, additional):
         result = subprocess.run(["patch", "-p1", "--fuzz=0", "--forward", "--batch"],
                                 cwd=tmp_path, input=patch.read_bytes(), capture_output=True)
         assert result.returncode == 0, f"{patch.name}\n{result.stdout.decode()}\n{result.stderr.decode()}"
+
+
+def test_desktop_defaults_keep_upstream_memory_defaults():
+    # 2026-12-18: proactive compaction 0, watermark boost 0 and MGLRU
+    # min_ttl 1 s let an order-3 kernel allocation end an app with 4.6 GB
+    # of swap free on a 16 GB PC; raye-base sets the upstream values too
+    text = (UPSTREAM / "patches" / "raye-desktop-defaults.patch").read_text()
+    for path in ("mm/compaction.c", "mm/page_alloc.c", "mm/vmscan.c"):
+        assert f"+++ b/{path}" not in text, path
