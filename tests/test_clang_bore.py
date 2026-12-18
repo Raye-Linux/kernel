@@ -48,12 +48,31 @@ def test_config_asks_for_bore_and_thinlto():
         assert line in text.splitlines(), line
 
 
+def makes_without_llvm(text):
+    """make lines that do not pass "$llvm", directly or through the
+    last `set --` before them when they run make "$@"."""
+    missing, args = [], ""
+    for line in text.splitlines():
+        if re.match(r"\s*set -- ", line):
+            args = line
+        elif re.match(r"\s*make\s", line):
+            via_args = '"$@"' in line and '"$llvm"' in args
+            if '"$llvm"' not in line and not via_args:
+                missing.append(line)
+    return missing
+
+
 def test_every_make_gets_llvm():
     makes = [l for l in BUILD_SH.splitlines()
              if re.match(r"\s*make\s", l)]
     assert len(makes) >= 2, makes
-    for line in makes:
-        assert '"$llvm"' in line, "make without LLVM=: " + line
+    assert makes_without_llvm(BUILD_SH) == []
+
+
+def test_make_through_set_args_needs_llvm_in_them():
+    assert makes_without_llvm('set -- -s "$llvm"\nmake "$@" bindeb-pkg') == []
+    assert makes_without_llvm('set -- -s -j4\nmake "$@" bindeb-pkg') == ['make "$@" bindeb-pkg']
+    assert makes_without_llvm('make -s olddefconfig') == ['make -s olddefconfig']
 
 
 def test_clang_version_from_dsc(tmp_path):
