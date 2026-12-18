@@ -106,3 +106,16 @@ def test_upstream_config_pins_scheduler_scx_and_power_options():
     }
     wrong = {k: opts.get(k) for k, v in expected.items() if opts.get(k) != v}
     assert not wrong, f"missing or changed in upstream configs: {wrong!r}"
+
+
+def test_prepare_defaults_to_v3_and_build_forwards_pgo_vars():
+    prep = (UPSTREAM / "prepare.sh").read_text()
+    assert "cpu_target=${CPU_TARGET:-v3}" in prep
+    assert "v3) localversion=-r${rev}v3-$flavour ;;" in prep
+    assert "autofdo.config" in prep
+    assert "propeller.config" in prep
+
+    build = (ROOT / "build.sh").read_text()
+    assert 'CLANG_AUTOFDO_PROFILE=$CLANG_AUTOFDO_PROFILE' in build
+    assert 'CLANG_PROPELLER_PROFILE_PREFIX=$CLANG_PROPELLER_PROFILE_PREFIX' in build
+    assert 'grep -qx \'CONFIG_RAYE_X86_64_V3=y\' .config' in build
