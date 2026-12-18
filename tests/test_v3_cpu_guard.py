@@ -27,6 +27,7 @@ def run(tmp_path, flags):
 
 def test_a_v3_processor_passes(tmp_path):
     assert run(tmp_path, V3).returncode == 0
+    assert run(tmp_path, V3.replace(" abm ", " lzcnt ")).returncode == 0
 
 
 @pytest.mark.parametrize("missing", ["avx2", "bmi2", "fma", "movbe", "abm", "sse4_2"])

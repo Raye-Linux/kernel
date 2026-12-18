@@ -273,7 +273,10 @@ rm -f "$work"/linux-image-*-"$flavour"_*.deb "$work"/linux-image-*-"$flavour"-db
 # HAVE_XXHASH=n: objtool builds its livepatch commands when libxxhash-dev
 # happens to be installed, and Ubuntu's klp-checksum.c does not compile
 # then (it is not in the source's build-depends); nothing here needs them
-make -s -j"$jobs" "$llvm" HAVE_XXHASH=n bindeb-pkg LOCALVERSION="$localversion" KDEB_PKGVERSION="$version+$flavour$rev"
+set -- -s -j"$jobs" "$llvm"
+[ -z "${CLANG_AUTOFDO_PROFILE:-}" ] || set -- "$@" "CLANG_AUTOFDO_PROFILE=$CLANG_AUTOFDO_PROFILE"
+[ -z "${CLANG_PROPELLER_PROFILE_PREFIX:-}" ] || set -- "$@" "CLANG_PROPELLER_PROFILE_PREFIX=$CLANG_PROPELLER_PROFILE_PREFIX"
+make "$@" HAVE_XXHASH=n bindeb-pkg LOCALVERSION="$localversion" KDEB_PKGVERSION="$version+$flavour$rev"
 
 # what /proc/version will say; the .config could read Clang while the
 # objects came from GCC if LLVM= got lost on the way to debian/rules
