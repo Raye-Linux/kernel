@@ -66,3 +66,43 @@ def test_desktop_defaults_keep_upstream_memory_defaults():
     text = (UPSTREAM / "patches" / "raye-desktop-defaults.patch").read_text()
     for path in ("mm/compaction.c", "mm/page_alloc.c", "mm/vmscan.c"):
         assert f"+++ b/{path}" not in text, path
+
+
+def test_upstream_config_pins_scheduler_scx_and_power_options():
+    combined = (
+        (UPSTREAM / "raye.config").read_text()
+        + "\n"
+        + (UPSTREAM / "sauce.config").read_text()
+    )
+    opts = {}
+    for line in combined.splitlines():
+        m = re.match(r"^(CONFIG_[A-Za-z0-9_]+)=(.*)$", line)
+        if m:
+            opts[m.group(1)] = m.group(2)
+    expected = {
+        "CONFIG_HZ_1000": "y",
+        "CONFIG_PREEMPT_DYNAMIC": "y",
+        "CONFIG_PREEMPT_LAZY": "y",
+        "CONFIG_LTO_CLANG_THIN": "y",
+        "CONFIG_SCHED_CLASS_EXT": "y",
+        "CONFIG_DEBUG_INFO_BTF": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_BPF_JIT_ALWAYS_ON": "y",
+        "CONFIG_SCHED_AUTOGROUP": "y",
+        "CONFIG_SCHED_BORE": "y",
+        "CONFIG_SCHED_POC_SELECTOR": "y",
+        "CONFIG_MQ_IOSCHED_ADIOS": "y",
+        "CONFIG_MQ_IOSCHED_DEFAULT_ADIOS": "y",
+        "CONFIG_TCP_CONG_BBR3": "y",
+        "CONFIG_DEFAULT_BBR3": "y",
+        "CONFIG_X86_AMD_PSTATE": "y",
+        "CONFIG_X86_AMD_PSTATE_DEFAULT_MODE": "3",
+        "CONFIG_X86_INTEL_PSTATE": "y",
+        "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL": "y",
+        "CONFIG_NTSYNC": "m",
+        "CONFIG_ZRAM_BACKEND_ZSTD": "y",
+        "CONFIG_TRANSPARENT_HUGEPAGE_MADVISE": "y",
+        "CONFIG_TRANSPARENT_HUGEPAGE_SHMEM_HUGE_ADVISE": "y",
+    }
+    wrong = {k: opts.get(k) for k, v in expected.items() if opts.get(k) != v}
+    assert not wrong, f"missing or changed in upstream configs: {wrong!r}"
