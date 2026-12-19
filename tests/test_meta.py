@@ -159,7 +159,7 @@ def built_v3(tmp_path):
 def test_the_v3_kernel_never_takes_the_generic_metapackage_names(built_v3):
     # linux-raye and its siblings keep following the generic kernel, which
     # starts on every PC; the v3 kernel is only reached through its own names
-    assert set(built_v3) == {"raye-kernel-v3", "raye-kernel-v3-modules-nvidia-580-open",
+    assert set(built_v3) == {"raye-kernel-v3", "raye-kernel-v3-nvidia-580-open",
                              "raye-kernel-v3-modules-broadcom-sta"}
 
 
@@ -171,7 +171,7 @@ def test_raye_kernel_v3_pulls_image_and_headers_of_this_build(built_v3):
 
 
 def test_the_v3_module_metapackages_pull_only_their_own_modules(built_v3):
-    nv = built_v3["raye-kernel-v3-modules-nvidia-580-open"]
+    nv = built_v3["raye-kernel-v3-nvidia-580-open"]
     assert field(nv, "Depends") == f"linux-modules-nvidia-580-open-{V3REL} (= {NVVER}+raye1)"
     assert field(nv, "Provides") == ""
     wl = built_v3["raye-kernel-v3-modules-broadcom-sta"]

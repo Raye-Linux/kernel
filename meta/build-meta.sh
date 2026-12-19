@@ -83,8 +83,8 @@ EOF
 # the generic kernel, which starts on every PC. The v3 build gets names of its
 # own, installed only by "raye-apt-v3 enable" on a PC that opted in:
 #   raye-kernel-v3                       image and headers
-#   raye-kernel-v3-modules-<name>        one module package (nvidia-<branch>,
-#                                        broadcom-sta) for it
+#   raye-kernel-v3-nvidia-<branch>       NVIDIA's modules for it
+#   raye-kernel-v3-modules-<name>        an out-of-tree driver (broadcom-sta) for it
 case $rel in
     *v3-raye)
         meta raye-kernel-v3 "$kver" "$ipkg (= $kver), linux-headers-$rel (= $kver)" \
@@ -96,7 +96,11 @@ case $rel in
                 *) die "$nv is not kernel modules for $rel ($npkg)" ;;
             esac
             name=${npkg#linux-modules-}; name=${name%-"$rel"}
-            meta "raye-kernel-v3-modules-$name" "$kver" "$npkg (= $(dpkg-deb -f "$nv" Version))" \
+            case $name in
+                nvidia-*) mname=raye-kernel-v3-$name ;;
+                *) mname=raye-kernel-v3-modules-$name ;;
+            esac
+            meta "$mname" "$kver" "$npkg (= $(dpkg-deb -f "$nv" Version))" \
                 "$name kernel modules for the Raye x86-64-v3 kernel"
         done
         exit 0 ;;
