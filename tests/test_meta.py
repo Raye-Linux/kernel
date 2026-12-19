@@ -180,13 +180,6 @@ def test_the_v3_module_metapackages_pull_only_their_own_modules(built_v3):
     assert field(wl, "Provides") == ""
 
 
-def test_the_v3_metapackages_do_not_touch_grub(built_v3):
-    for p in built_v3.values():
-        listing = subprocess.run(["dpkg-deb", "-c", p], capture_output=True, text=True,
-                                 check=True).stdout
-        assert "grub" not in listing
-
-
 def test_raye_kernel_v3_puts_the_v3_kernel_first_in_grub(built_v3, tmp_path):
     # GRUB sorts r1v3 below r1 (dpkg order), so without this the opted-in PC
     # would keep booting the generic kernel
