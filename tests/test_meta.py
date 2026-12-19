@@ -185,3 +185,27 @@ def test_the_v3_metapackages_do_not_touch_grub(built_v3):
         listing = subprocess.run(["dpkg-deb", "-c", p], capture_output=True, text=True,
                                  check=True).stdout
         assert "grub" not in listing
+
+
+def test_raye_kernel_v3_puts_the_v3_kernel_first_in_grub(built_v3, tmp_path):
+    # GRUB sorts r1v3 below r1 (dpkg order), so without this the opted-in PC
+    # would keep booting the generic kernel
+    root = tmp_path / "v3"
+    subprocess.run(["dpkg-deb", "-R", built_v3["raye-kernel-v3"], str(root)], check=True)
+    cfg = root / "etc/default/grub.d/64-raye-kernel-v3.cfg"
+    assert cfg.read_text() == f"GRUB_TOP_LEVEL=/boot/vmlinuz-{V3REL}\n"
+    # not a conffile: removing the package removes the snippet, back to the generic kernel
+    assert not (root / "DEBIAN/conffiles").exists()
+    for script in ("postinst", "postrm"):
+        text = (root / "DEBIAN" / script).read_text()
+        assert "update-grub" in text
+        assert subprocess.run(["sh", "-n", str(root / "DEBIAN" / script)]).returncode == 0
+
+
+def test_the_other_v3_metapackages_ship_no_grub_snippet(built_v3, tmp_path):
+    for name, deb_path in built_v3.items():
+        if name == "raye-kernel-v3":
+            continue
+        listing = subprocess.run(["dpkg-deb", "-c", deb_path], capture_output=True, text=True,
+                                 check=True).stdout
+        assert "/etc/" not in listing

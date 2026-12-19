@@ -75,6 +75,18 @@ fi
 EOF
         chmod 755 "$root/DEBIAN/postinst"
     fi
+    # GRUB rates r1v3 below r1, so the generic kernel would stay first: raye-kernel-v3
+    # puts its kernel on top while installed (not a conffile: removing the package undoes it)
+    if [ "$p" = raye-kernel-v3 ]; then
+        install -d "$root/etc/default/grub.d"
+        printf 'GRUB_TOP_LEVEL=/boot/vmlinuz-%s\n' "$rel" > "$root/etc/default/grub.d/64-raye-kernel-v3.cfg"
+        for script in postinst postrm; do
+            printf '%s\n' '#!/bin/sh' 'set -e' 'case "$1" in' \
+                '    configure|remove|purge) command -v update-grub >/dev/null 2>&1 && update-grub || true ;;' \
+                'esac' > "$root/DEBIAN/$script"
+            chmod 755 "$root/DEBIAN/$script"
+        done
+    fi
     dpkg-deb --root-owner-group -b "$root" "$out/${p}_${v}_amd64.deb" >/dev/null
     echo "$out/${p}_${v}_amd64.deb"
 }
