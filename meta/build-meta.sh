@@ -79,6 +79,29 @@ EOF
     echo "$out/${p}_${v}_amd64.deb"
 }
 
+# The x86-64-v3 kernel is never what linux-raye follows: those names stay on
+# the generic kernel, which starts on every PC. The v3 build gets names of its
+# own, installed only by "raye-apt-v3 enable" on a PC that opted in:
+#   raye-kernel-v3                       image and headers
+#   raye-kernel-v3-modules-<name>        one module package (nvidia-<branch>,
+#                                        broadcom-sta) for it
+case $rel in
+    *v3-raye)
+        meta raye-kernel-v3 "$kver" "$ipkg (= $kver), linux-headers-$rel (= $kver)" \
+            "Raye kernel built for x86-64-v3 processors (image and headers)"
+        for nv in "$@"; do
+            npkg=$(dpkg-deb -f "$nv" Package)
+            case $npkg in
+                linux-modules-*-"$rel") ;;
+                *) die "$nv is not kernel modules for $rel ($npkg)" ;;
+            esac
+            name=${npkg#linux-modules-}; name=${name%-"$rel"}
+            meta "raye-kernel-v3-modules-$name" "$kver" "$npkg (= $(dpkg-deb -f "$nv" Version))" \
+                "$name kernel modules for the Raye x86-64-v3 kernel"
+        done
+        exit 0 ;;
+esac
+
 meta linux-image-raye "$kver" "linux-image-$rel (= $kver)" "Raye kernel (newest image)"
 meta linux-headers-raye "$kver" "linux-headers-$rel (= $kver)" "Raye kernel (newest headers)"
 meta linux-raye "$kver" "linux-image-raye (= $kver), linux-headers-raye (= $kver)" \

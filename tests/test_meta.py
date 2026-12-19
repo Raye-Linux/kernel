@@ -138,3 +138,50 @@ def test_image_metapackage_sets_crash_language(built, tmp_path, locale, lang):
         check=True, capture_output=True, text=True,
     )
     assert result.stdout == f"quiet splash raye.lang={lang}"
+
+
+V3REL = "7.3.8-r1v3-raye"
+V3VER = "7.3.8+raye1"
+
+
+@pytest.fixture
+def built_v3(tmp_path):
+    image = deb(tmp_path, f"linux-image-{V3REL}", V3VER)
+    headers = deb(tmp_path, f"linux-headers-{V3REL}", V3VER)
+    nv = deb(tmp_path, f"linux-modules-nvidia-580-open-{V3REL}", f"{NVVER}+raye1")
+    wl = deb(tmp_path, f"linux-modules-broadcom-sta-{V3REL}", "6.30.223.271-29ubuntu1+raye1",
+             provides="broadcom-sta-dkms")
+    out = tmp_path / "out"
+    subprocess.run(["sh", SCRIPT, str(out), image, headers, nv, wl], check=True)
+    return {p.split("_")[0]: str(out / p) for p in os.listdir(out)}
+
+
+def test_the_v3_kernel_never_takes_the_generic_metapackage_names(built_v3):
+    # linux-raye and its siblings keep following the generic kernel, which
+    # starts on every PC; the v3 kernel is only reached through its own names
+    assert set(built_v3) == {"raye-kernel-v3", "raye-kernel-v3-modules-nvidia-580-open",
+                             "raye-kernel-v3-modules-broadcom-sta"}
+
+
+def test_raye_kernel_v3_pulls_image_and_headers_of_this_build(built_v3):
+    p = built_v3["raye-kernel-v3"]
+    assert field(p, "Depends") == \
+        f"linux-image-{V3REL} (= {V3VER}), linux-headers-{V3REL} (= {V3VER})"
+    assert field(p, "Version") == V3VER
+
+
+def test_the_v3_module_metapackages_pull_only_their_own_modules(built_v3):
+    nv = built_v3["raye-kernel-v3-modules-nvidia-580-open"]
+    assert field(nv, "Depends") == f"linux-modules-nvidia-580-open-{V3REL} (= {NVVER}+raye1)"
+    assert field(nv, "Provides") == ""
+    wl = built_v3["raye-kernel-v3-modules-broadcom-sta"]
+    assert field(wl, "Depends") == \
+        f"linux-modules-broadcom-sta-{V3REL} (= 6.30.223.271-29ubuntu1+raye1)"
+    assert field(wl, "Provides") == ""
+
+
+def test_the_v3_metapackages_do_not_touch_grub(built_v3):
+    for p in built_v3.values():
+        listing = subprocess.run(["dpkg-deb", "-c", p], capture_output=True, text=True,
+                                 check=True).stdout
+        assert "grub" not in listing
