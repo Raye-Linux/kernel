@@ -1,6 +1,6 @@
 # Pinned release inputs for build.sh --upstream.
-upstream_version=7.3.8
-upstream_sha256=92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec
+upstream_version=7.3.10
+upstream_sha256=42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1
 upstream_signer=647F28654894E3BD457199BE38DBBDC86092693E
 ubuntu_base_config_sha256=6f3683550e44ad9fcda908f3ad5e2ab57e05906ef4a6de516a41d069cc8ba603
 

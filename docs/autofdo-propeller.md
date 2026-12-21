@@ -1,6 +1,6 @@
 # Raye Linux 3.0 Kernel: x86-64-v3, AutoFDO, and Propeller Guide
 
-The default Raye 7.3.8 kernel build is offline and reproducible (`PROFILE_MODE=off`)
+The default Raye 7.3.10 kernel build is offline and reproducible (`PROFILE_MODE=off`)
 using Clang 21, LLD, and ThinLTO (`CONFIG_LTO_CLANG_THIN=y`).
 
 ---
@@ -11,13 +11,13 @@ using Clang 21, LLD, and ThinLTO (`CONFIG_LTO_CLANG_THIN=y`).
 
 | Target | Config fragment | Package release | Preinst guard | Use case |
 |---|---|---|---|---|
-| `CPU_TARGET=v3` *(default)* | `upstream/v3.config` (`CONFIG_RAYE_X86_64_V3=y`) | `7.3.8-r<REV>v3-raye` | Injects `tools/cpu-v3-check` into `DEBIAN/preinst` | Modern x86-64-v3 CPUs (AVX2/BMI2/FMA) |
-| `CPU_TARGET=generic` | `upstream/generic.config` (`CONFIG_RAYE_X86_64_V3` off) | `7.3.8-r<REV>-raye` | Verified by `tools/x86-64-baseline-check` | Older x86-64 baseline CPUs and fallback |
+| `CPU_TARGET=v3` *(default)* | `upstream/v3.config` (`CONFIG_RAYE_X86_64_V3=y`) | `7.3.10-r<REV>v3-raye` | Injects `tools/cpu-v3-check` into `DEBIAN/preinst` | Modern x86-64-v3 CPUs (AVX2/BMI2/FMA) |
+| `CPU_TARGET=generic` | `upstream/generic.config` (`CONFIG_RAYE_X86_64_V3` off) | `7.3.10-r<REV>-raye` | Verified by `tools/x86-64-baseline-check` | Older x86-64 baseline CPUs and fallback |
 
 ### Build commands (default reproducible build, no profiles)
 ```sh
-export UPSTREAM_TARBALL="$PWD/linux-7.3.8.tar.xz"
-export UPSTREAM_SIGNATURE="$PWD/linux-7.3.8.tar.sign"
+export UPSTREAM_TARBALL="$PWD/linux-7.3.10.tar.xz"
+export UPSTREAM_SIGNATURE="$PWD/linux-7.3.10.tar.sign"
 export UPSTREAM_KEYRING="$PWD/kernel-stable.gpg"
 export BASE_CONFIG="$PWD/ubuntu.config"
 export KEYS="/var/lib/raye-release"
@@ -56,7 +56,7 @@ CPU_TARGET=v3 TUNING=raye PROFILE_MODE=autofdo-train \
 ```
 This merges `upstream/autofdo.config` (`CONFIG_AUTOFDO_CLANG=y`) and emits
 profiling debug discriminators. Keep the unstripped `vmlinux` from
-`work/autofdo-train/linux-7.3.8/vmlinux`.
+`work/autofdo-train/linux-7.3.10/vmlinux`.
 
 ### Step B — Collect a representative hardware profile
 Boot the `autofdo-train` kernel on the target hardware and record branch samples
@@ -70,15 +70,15 @@ sudo perf record -e BR_INST_RETIRED.NEAR_TAKEN:k -c 500009 -b -a -- \
 # AMD Zen 4+ BRS (alternative on AMD):
 # sudo perf record -e ex_ret_brn_tkn:k -c 500009 -b -a -- ...
 
-create_llvm_prof --binary="$PWD/work/autofdo-train/linux-7.3.8/vmlinux" \
-  --profile=perf.data --format=extbinary --out=raye-7.3.8-v3.afdo
+create_llvm_prof --binary="$PWD/work/autofdo-train/linux-7.3.10/vmlinux" \
+  --profile=perf.data --format=extbinary --out=raye-7.3.10-v3.afdo
 ```
 
 ### Step C — Build with AutoFDO only (or train Propeller next)
 AutoFDO-only optimized build:
 ```sh
 CPU_TARGET=v3 TUNING=raye PROFILE_MODE=use \
-  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.8-v3.afdo" \
+  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.10-v3.afdo" \
   WORK="$PWD/work/v3-afdo" ./build.sh --upstream
 ```
 
@@ -86,7 +86,7 @@ To add Propeller basic-block layout on top of AutoFDO:
 ```sh
 # 1. Build Propeller training kernel (uses AutoFDO + emits BB labels):
 CPU_TARGET=v3 TUNING=raye PROFILE_MODE=propeller-train \
-  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.8-v3.afdo" \
+  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.10-v3.afdo" \
   WORK="$PWD/work/propeller-train" ./build.sh --upstream
 
 # 2. Boot propeller-train kernel, record perf.data on the same workload, and
@@ -95,8 +95,8 @@ CPU_TARGET=v3 TUNING=raye PROFILE_MODE=propeller-train \
 
 # 3. Build the final AutoFDO + Propeller kernel:
 CPU_TARGET=v3 TUNING=raye PROFILE_MODE=use \
-  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.8-v3.afdo" \
-  CLANG_PROPELLER_PROFILE_PREFIX="$PWD/raye-7.3.8-v3-propeller" \
+  CLANG_AUTOFDO_PROFILE="$PWD/raye-7.3.10-v3.afdo" \
+  CLANG_PROPELLER_PROFILE_PREFIX="$PWD/raye-7.3.10-v3-propeller" \
   WORK="$PWD/work/v3-afdo-propeller" ./build.sh --upstream
 ```
 

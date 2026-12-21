@@ -140,8 +140,8 @@ def test_image_metapackage_sets_crash_language(built, tmp_path, locale, lang):
     assert result.stdout == f"quiet splash raye.lang={lang}"
 
 
-V3REL = "7.3.8-r1v3-raye"
-V3VER = "7.3.8+raye1"
+V3REL = "7.3.10-r1v3-raye"
+V3VER = "7.3.10+raye1"
 
 
 @pytest.fixture

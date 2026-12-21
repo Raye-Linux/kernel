@@ -1,8 +1,8 @@
 # Linux 7.3
 
-The candidate uses the signed Linux **7.3.8** release and the Ubuntu
+The candidate uses the signed Linux **7.3.10** release and the Ubuntu
 26.04 generic configuration from `linux-modules-7.0.0-44-generic_7.0.0-44.44_amd64.deb`.
-Linux 7.3.8 includes the upstream fixes for CVE-2026-139281 (stable 7.3.6) and
+Linux 7.3.10 includes the upstream fixes for CVE-2026-139281 (stable 7.3.6) and
 CVE-2026-98276 (7.3); `tools/cve-check` stops a build whose tree lacks the first.
 The Ubuntu build remains the comparison baseline. Each candidate has a
 distinct package name and installs beside the current kernel.
@@ -14,7 +14,7 @@ the usual Linux kernel and Debian package build dependencies, zstd, kmod,
 sbsigntool and GnuPG. Run this on a dedicated build machine with enough
 disk space for the kernel tree, modules and .deb files.
 
-Fetch the `.tar.xz` and `.tar.sign` for 7.3.8 from [kernel.org](https://www.kernel.org/pub/linux/kernel/v7.x/).
+Fetch the `.tar.xz` and `.tar.sign` for 7.3.10 from [kernel.org](https://www.kernel.org/pub/linux/kernel/v7.x/).
 Export the stable release public key into a dedicated GPG keyring and
 verify its fingerprint against [kernel.org's signing guide](https://kernel.org/category/signatures.html).
 Obtain the Ubuntu package through a trusted Ubuntu archive. Extract its
@@ -26,8 +26,8 @@ dpkg-deb --fsys-tarfile linux-modules-7.0.0-44-generic_7.0.0-44.44_amd64.deb |
 ```
 
 ```sh
-export UPSTREAM_TARBALL="$PWD/linux-7.3.8.tar.xz"
-export UPSTREAM_SIGNATURE="$PWD/linux-7.3.8.tar.sign"
+export UPSTREAM_TARBALL="$PWD/linux-7.3.10.tar.xz"
+export UPSTREAM_SIGNATURE="$PWD/linux-7.3.10.tar.sign"
 export UPSTREAM_KEYRING="$PWD/kernel-stable.gpg"
 export BASE_CONFIG="$PWD/ubuntu.config"
 PREPARE_ONLY=1 CPU_TARGET=v3 TUNING=raye WORK="$PWD/work/v3" ./build.sh --upstream
@@ -53,7 +53,7 @@ CachyOS, XanMod, Bazzite, Nobara or Clear Linux as its source).
 | Patch | From | Turned off at run time with |
 |---|---|---|
 | `bore.patch` BORE 7.0.0 | Masahito Suzuki (github.com/firelzrd/bore-scheduler), as published | `kernel.sched_bore=0` |
-| `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector); one topology.c hunk moved to 7.3.8 | `kernel.sched_poc_selector=0` |
+| `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector); one topology.c hunk moved to 7.3.10 | `kernel.sched_poc_selector=0` |
 | `adios.patch` ADIOS 3.3.0r3, default on SSD/NVMe | Masahito Suzuki (firelzrd/adios), as published | `echo none > /sys/block/<dev>/queue/scheduler` |
 | `bbr3.patch` BBRv3, default congestion control | Google (github.com/google/bbr, bbr-v3-2026-09-16-01, 13 commits; one tcp.c context line moved) | `sysctl net.ipv4.tcp_congestion_control=cubic` |
 | `raye-desktop-defaults.patch` | Raye | each value is a sysctl, sysfs file or boot parameter (patch header) |
@@ -75,7 +75,7 @@ or module signing.
 
 Keep the firmware, GPU driver, OS image, Mesa, Proton and game settings
 fixed. Save the kernel release, `.config`, boot options and raw logs.
-Test the shipped Raye kernel, 7.3.8 baseline, each candidate, and
+Test the shipped Raye kernel, 7.3.10 baseline, each candidate, and
 CachyOS/XanMod kernels on the same hardware and comparable userspace.
 Alternate kernels over at least five runs per scenario. Include an AMD
 desktop, a hybrid Intel laptop and a generic CPU where available.

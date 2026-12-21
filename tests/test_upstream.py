@@ -37,7 +37,7 @@ def test_generic_guard_rejects_the_v3_config(tmp_path):
     assert "CONFIG_RAYE_X86_64_V3" in result.stderr
 
 
-@pytest.mark.skipif(not SOURCE, reason="set RAYE_UPSTREAM_TREE to pristine Linux 7.3.8")
+@pytest.mark.skipif(not SOURCE, reason="set RAYE_UPSTREAM_TREE to pristine Linux 7.3.10")
 @pytest.mark.parametrize("additional", [
     (),
     ("fair-default-slice.patch", "poc-selector.patch", "adios.patch"),
