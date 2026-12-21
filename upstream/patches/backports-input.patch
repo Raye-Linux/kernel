@@ -1,0 +1,525 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Liang Haowen <nbg2974@gmail.com>
+Date: Mon, 12 Oct 2026 23:42:40 +0800
+Subject: [PATCH] HID: add ALWAYS_POLL quirk for YJX-CHIP EWEADN wireless
+ receivers
+
+commit 337cf8a2df1edd95007ce3f6dfad2564c2820e58 upstream.
+
+Signed-off-by: Liang Haowen <nbg2974@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 3 +++
+ drivers/hid/hid-quirks.c | 2 ++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 042421c8399b..8d3ae72466dc 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -1635,6 +1635,9 @@
+ #define USB_VENDOR_ID_YEALINK		0x6993
+ #define USB_DEVICE_ID_YEALINK_P1K_P4K_B2K	0xb001
+ 
++#define USB_VENDOR_ID_YJXCHIP		0xa8a5
++#define USB_DEVICE_ID_YJXCHIP_MOUSE	0x2255
++
+ #define USB_VENDOR_ID_ZEROPLUS		0x0c12
+ 
+ #define USB_VENDOR_ID_ZYDACRON	0x13EC
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index d15a587f10c5..793db001a62b 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -223,6 +223,8 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_WISEGROUP_LTD2, USB_DEVICE_ID_SMARTJOY_DUAL_PLUS), HID_QUIRK_NOGET | HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_WISEGROUP, USB_DEVICE_ID_QUAD_USB_JOYPAD), HID_QUIRK_NOGET | HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_XIN_MO, USB_DEVICE_ID_XIN_MO_DUAL_ARCADE), HID_QUIRK_MULTI_INPUT },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_YJXCHIP, USB_DEVICE_ID_YJXCHIP_MOUSE),
++		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH, USB_DEVICE_ID_LOGITECH_GROUP_AUDIO), HID_QUIRK_NOGET },
+ 
+ 	{ 0 }
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DemonPlayer <a18165943161@gmail.com>
+Date: Sun, 4 Oct 2026 00:15:08 +0800
+Subject: [PATCH] HID: apple: Add GANSS GS3104T PRO to the non-Apple keyboard
+ list
+
+commit 0eda44edbc17d4f821690d1dc7765f14a28e4550 upstream.
+
+Signed-off-by: DemonPlayer <a18165943161@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-apple.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/hid/hid-apple.c b/drivers/hid/hid-apple.c
+index f6134c5820ff..75092eea4fd0 100644
+--- a/drivers/hid/hid-apple.c
++++ b/drivers/hid/hid-apple.c
+@@ -373,6 +373,9 @@ static const struct apple_non_apple_keyboard non_apple_keyboards[] = {
+ 	{ "2.4G Wireless Receiver" },	/* EPOMAKER TH87 dongle */
+ 	{ "Thock TKL Wireless" },	/* ENDORFY THOCK TKL BT mode */
+ 	{ "USB Dongle" },		/* ENDORFY THOCK TKL dongle */
++	{ "HFD GS3104T PRO" },		/* GANSS GS3104T PRO USB mode */
++	{ "GS3104T-PRO 2.4G" },		/* GANSS GS3104T PRO 2.4G dongle */
++	{ "GS3104T PRO" },		/* GANSS GS3104T PRO Bluetooth */
+ };
+ 
+ static bool apple_is_non_apple_keyboard(struct hid_device *hdev)
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tjark Effenberger <mail@teffenberger.de>
+Date: Sat, 26 Sep 2026 14:43:37 +0200
+Subject: [PATCH] HID: Kysona: Add support for Kysona M600V2 variant
+
+commit b2d91f0bcf2e6bfc93f3ffe8023b6df7be65d3d2 upstream.
+
+Signed-off-by: Tjark Effenberger <mail@teffenberger.de>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 1 +
+ drivers/hid/hid-kysona.c | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 8d3ae72466dc..2dca7238a70a 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -823,6 +823,7 @@
+ 
+ #define USB_VENDOR_ID_KYSONA		0x3554
+ #define USB_DEVICE_ID_KYSONA_M600_DONGLE	0xF57C
++#define USB_DEVICE_ID_KYSONA_M600V2_DONGLE	0xf5d5
+ #define USB_DEVICE_ID_KYSONA_M600_WIRED	0xF57D
+ 
+ #define USB_VENDOR_ID_LABTEC		0x1020
+diff --git a/drivers/hid/hid-kysona.c b/drivers/hid/hid-kysona.c
+index ccbd8380064e..8457cb7df7bb 100644
+--- a/drivers/hid/hid-kysona.c
++++ b/drivers/hid/hid-kysona.c
+@@ -272,6 +272,7 @@ static void kysona_remove(struct hid_device *hdev)
+ static const struct hid_device_id kysona_devices[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KYSONA, USB_DEVICE_ID_KYSONA_M600_DONGLE) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KYSONA, USB_DEVICE_ID_KYSONA_M600_WIRED) },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_KYSONA, USB_DEVICE_ID_KYSONA_M600V2_DONGLE) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_VXE, USB_DEVICE_ID_VXE_DRAGONFLY_R1_PRO_DONGLE) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_VXE, USB_DEVICE_ID_VXE_DRAGONFLY_R1_PRO_WIRED) },
+ 	{ }
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jiri Kosina <jkosina@suse.com>
+Date: Fri, 16 Oct 2026 15:04:49 +0200
+Subject: [PATCH] HID: asus: add keyboard dock of the ASUS Transformer Book
+ T302CHI device ID
+
+commit 428c3c7d838a5f55cca4bbd46119457549cad6d8 upstream.
+
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-asus.c | 2 ++
+ drivers/hid/hid-ids.h  | 1 +
+ 2 files changed, 3 insertions(+)
+
+diff --git a/drivers/hid/hid-asus.c b/drivers/hid/hid-asus.c
+index baa8589d45ae..dc2f4402f0a8 100644
+--- a/drivers/hid/hid-asus.c
++++ b/drivers/hid/hid-asus.c
+@@ -1759,6 +1759,8 @@ static const struct hid_device_id asus_devices[] = {
+ 	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD },
+ 	{ HID_DEVICE(BUS_USB, HID_GROUP_GENERIC,
+ 		USB_VENDOR_ID_ASUSTEK, USB_DEVICE_ID_ASUSTEK_T101HA_KEYBOARD) },
++	{ HID_DEVICE(BUS_USB, HID_GROUP_GENERIC,
++		USB_VENDOR_ID_ASUSTEK, USB_DEVICE_ID_ASUSTEK_T302CHI_KEYBOARD) },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(hid, asus_devices);
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 2dca7238a70a..8eb3cf42dbe8 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -218,6 +218,7 @@
+ #define USB_DEVICE_ID_ASUSTEK_T100TAF_KEYBOARD	0x1807
+ #define USB_DEVICE_ID_ASUSTEK_T100CHI_KEYBOARD	0x8502
+ #define USB_DEVICE_ID_ASUSTEK_T101HA_KEYBOARD	0x183d
++#define USB_DEVICE_ID_ASUSTEK_T302CHI_KEYBOARD	0x182f
+ #define USB_DEVICE_ID_ASUSTEK_T304_KEYBOARD	0x184a
+ #define USB_DEVICE_ID_ASUSTEK_I2C_KEYBOARD	0x8585
+ #define USB_DEVICE_ID_ASUSTEK_I2C_ZENBOOK_KEYBOARD	0x4b42
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleg Keri <okerixx@gmail.com>
+Date: Thu, 10 Sep 2026 08:30:51 +0200
+Subject: [PATCH] HID: lenovo: suppress phantom radio control input on Yoga
+ Slim 7x Gen 11
+
+commit 79aff9af185a96664218c2bad407046dccb4cf0a upstream.
+
+Signed-off-by: Oleg Keri <okerixx@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-lenovo.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/drivers/hid/hid-lenovo.c b/drivers/hid/hid-lenovo.c
+index 3976d7b53b14..617bba662659 100644
+--- a/drivers/hid/hid-lenovo.c
++++ b/drivers/hid/hid-lenovo.c
+@@ -476,6 +476,16 @@ static int lenovo_input_mapping_x1_tab_kbd(struct hid_device *hdev,
+ 	return 0;
+ }
+ 
++static int lenovo_input_mapping_yoga7x_g11_kbd(struct hid_device *hdev,
++		struct hid_input *hi, struct hid_field *field,
++		struct hid_usage *usage, unsigned long **bit, int *max)
++{
++	if (field->application == HID_GD_WIRELESS_RADIO_CTLS)
++		return -1;
++
++	return 0;
++}
++
+ static int lenovo_input_mapping(struct hid_device *hdev,
+ 		struct hid_input *hi, struct hid_field *field,
+ 		struct hid_usage *usage, unsigned long **bit, int *max)
+@@ -510,6 +520,8 @@ static int lenovo_input_mapping(struct hid_device *hdev,
+ 	case USB_DEVICE_ID_LENOVO_X1_TAB2:
+ 	case USB_DEVICE_ID_LENOVO_X1_TAB3:
+ 		return lenovo_input_mapping_x1_tab_kbd(hdev, hi, field, usage, bit, max);
++	case I2C_DEVICE_ID_ITE_LENOVO_YOGA_SLIM_7X_G11_KEYBOARD:
++		return lenovo_input_mapping_yoga7x_g11_kbd(hdev, hi, field, usage, bit, max);
+ 	default:
+ 		return 0;
+ 	}
+@@ -1568,6 +1580,8 @@ static const struct hid_device_id lenovo_devices[] = {
+ 		     USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_X13_TAB) },
+ 	{ HID_DEVICE(BUS_I2C, HID_GROUP_GENERIC,
+ 		     USB_VENDOR_ID_ITE, I2C_DEVICE_ID_ITE_LENOVO_YOGA_SLIM_7X_KEYBOARD) },
++	{ HID_DEVICE(BUS_I2C, HID_GROUP_GENERIC,
++		     USB_VENDOR_ID_ITE, I2C_DEVICE_ID_ITE_LENOVO_YOGA_SLIM_7X_G11_KEYBOARD) },
+ 	{ }
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helge Bahmann <hcb@chaoticmind.net>
+Date: Wed, 2 Sep 2026 19:14:28 +0530
+Subject: [PATCH] HID: amd_sfh: Add DMI quirk and module param to disable
+ interrupts
+
+commit e24456115c87b96401647029049d9487b62a0fe4 upstream.
+
+Signed-off-by: Helge Bahmann <hcb@chaoticmind.net>
+Signed-off-by: Basavaraj Natikar <Basavaraj.Natikar@amd.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/amd-sfh-hid/amd_sfh_pcie.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+index 061a63519d44..ac24811ca3aa 100644
+--- a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
++++ b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+@@ -41,6 +41,8 @@ module_param_named(sensor_mask, sensor_mask_override, int, 0444);
+ MODULE_PARM_DESC(sensor_mask, "override the detected sensors mask");
+ 
+ static bool intr_disable = true;
++module_param_named(intr_disable, intr_disable, bool, 0444);
++MODULE_PARM_DESC(intr_disable, "override the interrupt disable sensor bit");
+ 
+ static int amd_sfh_wait_response_v2(struct amd_mp2_dev *mp2, u8 sid, u32 sensor_sts)
+ {
+@@ -313,6 +315,13 @@ static const struct dmi_system_id dmi_sfh_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "HP ProBook x360 435 G7"),
+ 		},
+ 	},
++	{
++		.callback = mp2_disable_intr,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "VivoBook_ASUSLaptop TP420UA_TM420UA"),
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jozef Riha <jose1711@gmail.com>
+Date: Wed, 18 Nov 2026 15:32:17 +0100
+Subject: [PATCH] HID: betop: add support for SPEEDLINK TORID
+
+commit 98d30aedb99d8486e1457b823f55c112e1776af4 upstream.
+
+Signed-off-by: Jozef Riha <jose1711@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-betopff.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/hid/hid-betopff.c b/drivers/hid/hid-betopff.c
+index f802046a688a..28ab0acce6ad 100644
+--- a/drivers/hid/hid-betopff.c
++++ b/drivers/hid/hid-betopff.c
+@@ -16,6 +16,9 @@
+  *
+  *  0x20bc:0x5500 "BTP2185 V2 BFM mode Joystick"
+  *   - tested with BTP2171s.
++ *
++ *  0x11c0:0x9105 "SPEEDLINK TORID"
++ *   - tested with Speedlink TORID wireless gamepad.
+  *  Copyright (c) 2014 Huang Bo <huangbobupt@163.com>
+  */
+ 
+@@ -137,6 +140,7 @@ static int betop_probe(struct hid_device *hdev, const struct hid_device_id *id)
+ static const struct hid_device_id betop_devices[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_BETOP_2185BFM, 0x2208) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_BETOP_2185PC, 0x5506) },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_BETOP_2185PC, 0x9105) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_BETOP_2185V2PC, 0x1850) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_BETOP_2185V2BFM, 0x5500) },
+ 	{ }
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Michael Schwarz <michael.neero@gmail.com>
+Date: Sun, 8 Nov 2026 18:01:17 +0100
+Subject: [PATCH] HID: logitech-dj: Add support for G915 receiver 0xc541
+
+commit fd2ae56889ee949348c878222be12f6448db793e upstream.
+
+Signed-off-by: Michael Schwarz <michael.neero@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h         | 1 +
+ drivers/hid/hid-logitech-dj.c | 4 ++++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 8eb3cf42dbe8..4749cccef05c 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -980,6 +980,7 @@
+ #define USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_3	0xc547
+ #define USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_4	0xc54d
+ #define USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_5	0xc545
++#define USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_6	0xc541
+ #define USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_POWERPLAY	0xc53a
+ #define USB_DEVICE_ID_LOGITECH_BOLT_RECEIVER	0xc548
+ #define USB_DEVICE_ID_SPACETRAVELLER	0xc623
+diff --git a/drivers/hid/hid-logitech-dj.c b/drivers/hid/hid-logitech-dj.c
+index 6e8db01d27ec..230abff5fcd5 100644
+--- a/drivers/hid/hid-logitech-dj.c
++++ b/drivers/hid/hid-logitech-dj.c
+@@ -2114,6 +2114,10 @@ static const struct hid_device_id logi_dj_receivers[] = {
+ 	  HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
+ 		USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_5),
+ 	.driver_data = recvr_type_gaming_hidpp_ls_1_3},
++	{ /* Logitech lightspeed receiver (0xc541) */
++	  HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
++		USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_LIGHTSPEED_1_6),
++	.driver_data = recvr_type_gaming_hidpp_ls_1_3},
+ 
+ 	{ /* Logitech 27 MHz HID++ 1.0 receiver (0xc513) */
+ 	  HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH, USB_DEVICE_ID_MX3000_RECEIVER),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lukasz Leczkowski <lukileczo@gmail.com>
+Date: Fri, 13 Nov 2026 20:00:32 +0100
+Subject: [PATCH] HID: quirks: add ALWAYS_POLL for ASUS ProArt MD301 mouse
+
+commit 21eeb98663bd36ace9c646771484be3f049c9f02 upstream.
+
+Signed-off-by: Lukasz Leczkowski <lukileczo@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 1 +
+ drivers/hid/hid-quirks.c | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 4749cccef05c..d540191c44b1 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -236,6 +236,7 @@
+ #define USB_DEVICE_ID_ASUSTEK_FX503VD_KEYBOARD	0x1869
+ #define USB_DEVICE_ID_ASUSTEK_XGM_2022	0x1970
+ #define USB_DEVICE_ID_ASUSTEK_XGM_2023	0x1a9a
++#define USB_DEVICE_ID_ASUSTEK_MD301_DONGLE	0x1cd3
+ 
+ #define USB_VENDOR_ID_ATEN		0x0557
+ #define USB_DEVICE_ID_ATEN_UC100KM	0x2004
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index 793db001a62b..952e1aec1ab6 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -37,6 +37,7 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ALPS, USB_DEVICE_ID_IBM_GAMEPAD), HID_QUIRK_BADPAD },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_AMI, USB_DEVICE_ID_AMI_VIRT_KEYBOARD_AND_MOUSE), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_APPLE, USB_DEVICE_ID_APPLE_ALU_REVB_ANSI), HID_QUIRK_ALWAYS_POLL },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK, USB_DEVICE_ID_ASUSTEK_MD301_DONGLE), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ATEN, USB_DEVICE_ID_ATEN_2PORTKVM), HID_QUIRK_NOGET },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ATEN, USB_DEVICE_ID_ATEN_4PORTKVMC), HID_QUIRK_NOGET },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ATEN, USB_DEVICE_ID_ATEN_4PORTKVM), HID_QUIRK_NOGET },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jianjun Lang <jianjun.lang@ntu.edu.sg>
+Date: Tue, 3 Nov 2026 15:32:10 +0800
+Subject: [PATCH] HID: steelseries: Add MSI Raider A18 HX A7VHG to RGB DMI
+ table
+
+commit c77a6be2ec23afe969046cbee63fa5a4945b58c1 upstream.
+
+Signed-off-by: Jianjun Lang <jianjun.lang@ntu.edu.sg>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-steelseries.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/hid/hid-steelseries.c b/drivers/hid/hid-steelseries.c
+index 7292da0313e1..116d5a01e619 100644
+--- a/drivers/hid/hid-steelseries.c
++++ b/drivers/hid/hid-steelseries.c
+@@ -356,6 +356,13 @@ static const struct dmi_system_id steelseries_msi_rgb_dmi_table[] = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "MS-182L"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Micro-Star International Co., Ltd."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Raider A18 HX A7VHG"),
++			DMI_MATCH(DMI_BOARD_NAME, "MS-182K"),
++		},
++	},
+ 	{ }
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Muhammed Sariyildiz <asiyee994@gmail.com>
+Date: Thu, 5 Nov 2026 20:42:52 +0300
+Subject: [PATCH] HID: multitouch: Preserve class quirks when inverting
+ orientation
+
+commit 6f8fb7acb3848dcb094ab22053b4194e12dc8aee upstream.
+
+Signed-off-by: Muhammed Sariyildiz <asiyee994@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-multitouch.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/hid/hid-multitouch.c b/drivers/hid/hid-multitouch.c
+index 4e19a0c4d238..94e83fce90dc 100644
+--- a/drivers/hid/hid-multitouch.c
++++ b/drivers/hid/hid-multitouch.c
+@@ -2155,7 +2155,7 @@ static int mt_probe(struct hid_device *hdev, const struct hid_device_id *id)
+ 	if (hdev->quirks & (HID_QUIRK_X_INVERT | HID_QUIRK_Y_INVERT) &&
+ 	    !((hdev->quirks & HID_QUIRK_X_INVERT)
+ 	      && (hdev->quirks & HID_QUIRK_Y_INVERT)))
+-		td->mtclass.quirks = MT_QUIRK_ORIENTATION_INVERT;
++		td->mtclass.quirks |= MT_QUIRK_ORIENTATION_INVERT;
+ 
+ 	/* This allows the driver to correctly support devices
+ 	 * that emit events over several HID messages.
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ignacio=20Mart=C3=ADn=20Arano?= <arano.ignacio@gmail.com>
+Date: Thu, 22 Oct 2026 21:44:19 -0300
+Subject: [PATCH] HID: apple: Add "F108Pro Dongle" to the list of non-apple
+ keyboards
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 994baf0611c267040f9332358fc07237c16cd778 upstream.
+
+Signed-off-by: Ignacio Martín Arano <arano.ignacio@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-apple.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/hid/hid-apple.c b/drivers/hid/hid-apple.c
+index 75092eea4fd0..80212fb4c9c1 100644
+--- a/drivers/hid/hid-apple.c
++++ b/drivers/hid/hid-apple.c
+@@ -357,6 +357,7 @@ static const struct apple_key_translation swapped_fn_leftctrl_keys[] = {
+ };
+ 
+ static const struct apple_non_apple_keyboard non_apple_keyboards[] = {
++	{ "F108Pro Dongle" },		/* AULA F108 Pro 2.4G dongle */
+ 	{ "SONiX KN85 Keyboard" },
+ 	{ "SONiX USB DEVICE" },
+ 	{ "SONiX AK870 PRO" },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Viktor Sharha <vsharha07@gmail.com>
+Date: Wed, 28 Oct 2026 23:29:45 +0000
+Subject: [PATCH] HID: quirks: add ALWAYS_POLL quirk for Keychron Link receiver
+
+commit 314f3a84a49480488e67fabbae70a2262ea2a33c upstream.
+
+Signed-off-by: Viktor Sharha <vsharha07@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 3 +++
+ drivers/hid/hid-quirks.c | 2 ++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index d540191c44b1..b7293d971443 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -797,6 +797,9 @@
+ #define USB_VENDOR_ID_KENSINGTON	0x047d
+ #define USB_DEVICE_ID_KS_SLIMBLADE	0x2041
+ 
++#define USB_VENDOR_ID_KEYCHRON		0x3434
++#define USB_DEVICE_ID_KEYCHRON_LINK	0xd030
++
+ #define USB_VENDOR_ID_KWORLD		0x1b80
+ #define USB_DEVICE_ID_KWORLD_RADIO_FM700	0xd700
+ 
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index 952e1aec1ab6..dbc40bb9c3ad 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -117,6 +117,8 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_INNOMEDIA, USB_DEVICE_ID_INNEX_GENESIS_ATARI), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_JESS, USB_DEVICE_ID_AULA_MINI_60_HE_PRO),
+ 		HID_QUIRK_ALWAYS_POLL },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_KEYCHRON, USB_DEVICE_ID_KEYCHRON_LINK),
++		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KYE, USB_DEVICE_ID_PIXART_USB_OPTICAL_MOUSE_ID2), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KYE, USB_DEVICE_ID_KYE_EASYPEN_M406), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KYE, USB_DEVICE_ID_KYE_EASYPEN_M506), HID_QUIRK_MULTI_INPUT },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cryolitia PukNgae <cryolitia.pukngae@linux.dev>
+Date: Tue, 8 Dec 2026 11:47:03 +0800
+Subject: [PATCH] Input: atkbd - skip deactivate for all HONOR laptops
+
+commit 46d1dbf6e16810493da4b3ba67cb3b9c8e7d89ed upstream.
+
+Signed-off-by: Cryolitia PukNgae <cryolitia.pukngae@linux.dev>
+Signed-off-by: Dmitry Torokhov <dmitry.torokhov@gmail.com>
+---
+ drivers/input/keyboard/atkbd.c | 16 ----------------
+ 1 file changed, 16 deletions(-)
+
+diff --git a/drivers/input/keyboard/atkbd.c b/drivers/input/keyboard/atkbd.c
+index be818e5f1a87..266bc4157df2 100644
+--- a/drivers/input/keyboard/atkbd.c
++++ b/drivers/input/keyboard/atkbd.c
+@@ -1911,22 +1911,6 @@ static const struct dmi_system_id atkbd_dmi_quirk_table[] __initconst = {
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "HONOR"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "BCC-N"),
+-		},
+-		.callback = atkbd_deactivate_fixup,
+-	},
+-	{
+-		.matches = {
+-			DMI_MATCH(DMI_SYS_VENDOR, "HONOR"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "FMB-P"),
+-		},
+-		.callback = atkbd_deactivate_fixup,
+-	},
+-	{
+-		/* HONOR MagicBook Pro 14 2026 */
+-		.matches = {
+-			DMI_MATCH(DMI_SYS_VENDOR, "HONOR"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "ZQC-P"),
+ 		},
+ 		.callback = atkbd_deactivate_fixup,
+ 	},

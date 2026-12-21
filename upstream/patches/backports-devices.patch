@@ -1,0 +1,589 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Branislav Klocok <branislav.klocok@orava.sk>
+Date: Sun, 23 Aug 2026 17:42:28 +0200
+Subject: [PATCH] wifi: rtw88: add quirks to disable PCI ASPM and deep LPS for
+ Dell Vostro 15 3530
+
+commit ab468ac0156f0b6acab8fc60d4e975199a5e071e upstream.
+
+Signed-off-by: Branislav Klocok <branislav.klocok@orava.sk>
+Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+---
+ drivers/net/wireless/realtek/rtw88/pci.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/pci.c b/drivers/net/wireless/realtek/rtw88/pci.c
+index 5b00c1e1eec6..a893b9a20618 100644
+--- a/drivers/net/wireless/realtek/rtw88/pci.c
++++ b/drivers/net/wireless/realtek/rtw88/pci.c
+@@ -1789,6 +1789,16 @@ static const struct dmi_system_id rtw_pci_quirks[] = {
+ 		.driver_data = (void *)(BIT(QUIRK_DIS_CAP_PCI_ASPM) |
+ 					BIT(QUIRK_DIS_CAP_LPS_DEEP)),
+ 	},
++	{
++		.callback = rtw_pci_disable_caps,
++		.ident = "Dell Vostro 15 3530",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Vostro 15 3530"),
++		},
++		.driver_data = (void *)(BIT(QUIRK_DIS_CAP_PCI_ASPM) |
++					BIT(QUIRK_DIS_CAP_LPS_DEEP)),
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Aritra Das <aritra.rohit2003@gmail.com>
+Date: Thu, 3 Sep 2026 10:03:22 -0700
+Subject: [PATCH] Bluetooth: btusb: Add USB ID 13d3:3556 for RTL8821CE
+
+commit 7adde1e5216e984480a7e29f00028951fd7f3dc1 upstream.
+
+Signed-off-by: Aritra Das <aritra.rohit2003@gmail.com>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+---
+ drivers/bluetooth/btusb_main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb_main.c b/drivers/bluetooth/btusb_main.c
+index 2cc28d4af2db..a81760af60ad 100644
+--- a/drivers/bluetooth/btusb_main.c
++++ b/drivers/bluetooth/btusb_main.c
+@@ -529,6 +529,8 @@ static const struct usb_device_id quirks_table[] = {
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 
+ 	/* Realtek 8822CE Bluetooth devices */
++	{ USB_DEVICE(0x13d3, 0x3556), .driver_info = BTUSB_REALTEK |
++						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0bda, 0xb00c), .driver_info = BTUSB_REALTEK |
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0bda, 0xc822), .driver_info = BTUSB_REALTEK |
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Samuel Alhovuori <samuel.alhovuori@gmail.com>
+Date: Sat, 5 Sep 2026 22:57:46 +0300
+Subject: [PATCH] Bluetooth: btusb: Add device ID for MediaTek MT7925
+ (13d3:3631)
+
+commit cbfada3f0c5de233af6bff5a7dbbd05aaefca962 upstream.
+
+Signed-off-by: Samuel Alhovuori <samuel.alhovuori@pm.me>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+---
+ drivers/bluetooth/btusb_main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb_main.c b/drivers/bluetooth/btusb_main.c
+index a81760af60ad..753d77b46e26 100644
+--- a/drivers/bluetooth/btusb_main.c
++++ b/drivers/bluetooth/btusb_main.c
+@@ -828,6 +828,8 @@ static const struct usb_device_id quirks_table[] = {
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x13d3, 0x3630), .driver_info = BTUSB_MEDIATEK |
+ 						     BTUSB_WIDEBAND_SPEECH },
++	{ USB_DEVICE(0x13d3, 0x3631), .driver_info = BTUSB_MEDIATEK |
++						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x2c7c, 0x7009), .driver_info = BTUSB_MEDIATEK |
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Quentin Strydom <qstrydom0@gmail.com>
+Date: Mon, 28 Sep 2026 15:36:55 +0100
+Subject: [PATCH] Bluetooth: btusb: add ASUS 0b05:1868 to QCA Rome quirks
+
+commit d54601f21faf1ab5728e98e2102c3f738be0c177 upstream.
+
+Signed-off-by: Quentin Strydom <qstrydom0@gmail.com>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+---
+ drivers/bluetooth/btusb_main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb_main.c b/drivers/bluetooth/btusb_main.c
+index 753d77b46e26..144f2321401b 100644
+--- a/drivers/bluetooth/btusb_main.c
++++ b/drivers/bluetooth/btusb_main.c
+@@ -269,6 +269,8 @@ static const struct usb_device_id quirks_table[] = {
+ 	{ USB_DEVICE(0x0489, 0xe03c), .driver_info = BTUSB_ATH3012 },
+ 
+ 	/* QCA ROME chipset */
++	{ USB_DEVICE(0x0b05, 0x1868), .driver_info = BTUSB_QCA_ROME |
++						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0cf3, 0x535b), .driver_info = BTUSB_QCA_ROME |
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0cf3, 0xe007), .driver_info = BTUSB_QCA_ROME |
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Konstantin Nazarov <qwertyuiopyyy@gmail.com>
+Date: Thu, 1 Oct 2026 14:35:13 +0300
+Subject: [PATCH] Bluetooth: btusb: add ASUS 0b05:1825 to QCA Rome quirks
+
+commit cfa67a1dbfd9425044f6eef037a114b2d108f436 upstream.
+
+Signed-off-by: Konstantin Nazarov <qwertyuiopyyy@gmail.com>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+---
+ drivers/bluetooth/btusb_main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb_main.c b/drivers/bluetooth/btusb_main.c
+index 144f2321401b..c0c5ea4fc4c8 100644
+--- a/drivers/bluetooth/btusb_main.c
++++ b/drivers/bluetooth/btusb_main.c
+@@ -269,6 +269,8 @@ static const struct usb_device_id quirks_table[] = {
+ 	{ USB_DEVICE(0x0489, 0xe03c), .driver_info = BTUSB_ATH3012 },
+ 
+ 	/* QCA ROME chipset */
++	{ USB_DEVICE(0x0b05, 0x1825), .driver_info = BTUSB_QCA_ROME |
++						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0b05, 0x1868), .driver_info = BTUSB_QCA_ROME |
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x0cf3, 0x535b), .driver_info = BTUSB_QCA_ROME |
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pierre Pinon <pierre@pinon1.fr>
+Date: Fri, 4 Sep 2026 08:56:51 +0200
+Subject: [PATCH] media: ipu-bridge: Add upside-down quirk for Dell Pro 14
+ Premium PA14260
+
+commit 010009ac5ad33d871fb219bd42a3097122fcb82a upstream.
+
+Signed-off-by: Pierre Pinon <pierre@pinon1.fr>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index 4d292ee2be59..06503e91ccda 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -145,6 +145,13 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI02C1",
+ 	},
++	{
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "Dell Pro 14 Premium PA14260"),
++		},
++		.driver_data = "OVTI08F4",
++	},
+ 	/*
+ 	 * The first four characters of DMI_BOARD_NAME identify the Lenovo
+ 	 * machine type/model. For example, a DMI_BOARD_NAME starting with
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Felipe Calliari <calliarifelipe@gmail.com>
+Date: Sat, 5 Sep 2026 00:04:35 -0300
+Subject: [PATCH] media: ipu-bridge: Add upside-down sensor DMI quirk for
+ Samsung Galaxy Book3 Ultra
+
+commit ad9514aa372ef45bd7e0d9364a07b7d8cca2ae58 upstream.
+
+Signed-off-by: Felipe Calliari <calliarifelipe@gmail.com>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index 06503e91ccda..8c4c38863317 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -199,6 +199,14 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI02E1",
+ 	},
++	{
++		/* Samsung Galaxy Book3 Ultra */
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "SAMSUNG ELECTRONICS CO., LTD."),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "960XFH"),
++		},
++		.driver_data = "OVTI02C1",
++	},
+ 	{} /* Terminating entry */
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kate Hsuan <hpa@redhat.com>
+Date: Mon, 7 Sep 2026 18:25:04 +0800
+Subject: [PATCH] media: ipu-bridge: Add sensor rotation quirk for Dell XPS 14
+ (Dell 14 Premium) DA14250
+
+commit eae3df07eb2f08f5c696aa8322fe2432417b38f4 upstream.
+
+Signed-off-by: Kate Hsuan <hpa@redhat.com>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index 8c4c38863317..b3f033ddb14a 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -145,6 +145,13 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI02C1",
+ 	},
++	{
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "XPS 14 (Dell 14 Premium) DA14250"),
++		},
++		.driver_data = "OVTI02C1",
++	},
+ 	{
+ 		.matches = {
+ 			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sergey Lebedev <lsa.uz@pm.me>
+Date: Thu, 17 Sep 2026 14:45:35 +0000
+Subject: [PATCH] media: ipu-bridge: Add upside-down quirk for Surface Pro 11
+
+commit b238116ccd4bb3dea52e306b7fca3d3f17995a98 upstream.
+
+Signed-off-by: Sergey Lebedev <lsa.uz@pm.me>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index b3f033ddb14a..9fe605bc77fb 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -198,6 +198,14 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "SONY471A",
+ 	},
++	{
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Microsoft Corporation"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME,
++					"Surface Pro for Business 11th Edition with Intel"),
++		},
++		.driver_data = "OVTID858",
++	},
+ 	{
+ 		/* Samsung Galaxy Book5 Pro 360 */
+ 		.matches = {
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Felipe Calliari <calliarifelipe@gmail.com>
+Date: Wed, 23 Sep 2026 11:52:19 -0300
+Subject: [PATCH] media: ipu-bridge: Add upside-down sensor DMI quirk for
+ Samsung Galaxy Book3 Pro
+
+commit 1b1b77eb9c31331485c438df6594ca682201fba9 upstream.
+
+Signed-off-by: Felipe Calliari <calliarifelipe@gmail.com>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index 9fe605bc77fb..e0b7ce6b6b2f 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -222,6 +222,14 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI02C1",
+ 	},
++	{
++		/* Samsung Galaxy Book3 Pro */
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "SAMSUNG ELECTRONICS CO., LTD."),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "960XFG"),
++		},
++		.driver_data = "OVTI02C1",
++	},
+ 	{} /* Terminating entry */
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fernando Rimoli <fernandorimoli11@gmail.com>
+Date: Tue, 15 Sep 2026 01:01:40 +0100
+Subject: [PATCH] media: ipu-bridge: Add upside-down sensor quirks for the
+ Surface Pro 9
+
+commit db44b1792898143888652ea1b54348315eedab4e upstream.
+
+Signed-off-by: Fernando Rimoli <fernandorimoli11@gmail.com>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index e0b7ce6b6b2f..9416a936f56e 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -230,6 +230,22 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI02C1",
+ 	},
++	{
++		/* Microsoft Surface Pro 9, front sensor */
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Microsoft Corporation"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "Surface Pro 9"),
++		},
++		.driver_data = "OVTI5693",
++	},
++	{
++		/* Microsoft Surface Pro 9, rear sensor */
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Microsoft Corporation"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "Surface Pro 9"),
++		},
++		.driver_data = "OVTID858",
++	},
+ 	{} /* Terminating entry */
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Keith Harvey <kthhrv@gmail.com>
+Date: Sat, 12 Sep 2026 11:34:31 +0100
+Subject: [PATCH] media: ipu-bridge: Add DMI quirk for Dell 14 Premium DA14250
+
+commit a91ee98d8d5804d8f3d32f4208cdb5498b19b970 upstream.
+
+Signed-off-by: Keith Harvey <kthhrv@gmail.com>
+Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index 9416a936f56e..b3ba21ad1277 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -159,6 +159,13 @@ static const struct dmi_system_id upside_down_sensor_dmi_ids[] = {
+ 		},
+ 		.driver_data = "OVTI08F4",
+ 	},
++	{
++		.matches = {
++			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "Dell 14 Premium DA14250"),
++		},
++		.driver_data = "OVTI02C1",
++	},
+ 	/*
+ 	 * The first four characters of DMI_BOARD_NAME identify the Lenovo
+ 	 * machine type/model. For example, a DMI_BOARD_NAME starting with
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hugo Deco <hugodeco@sufficit.com.br>
+Date: Tue, 3 Nov 2026 10:12:04 -0800
+Subject: [PATCH] nvme-pci: add NO_FUA quirk for ADATA XPG GAMMIX S70 BLADE
+
+commit f4ae106069982da3e36293d8e627cb9a540034a0 upstream.
+
+Signed-off-by: Hugo Deco <hugodeco@sufficit.com.br>
+Signed-off-by: Keith Busch <kbusch@kernel.org>
+---
+ drivers/nvme/host/core.c | 2 ++
+ drivers/nvme/host/nvme.h | 8 ++++++++
+ drivers/nvme/host/pci.c  | 2 ++
+ 3 files changed, 12 insertions(+)
+
+diff --git a/drivers/nvme/host/core.c b/drivers/nvme/host/core.c
+index f1b7d7c50d65..0c4423d98f32 100644
+--- a/drivers/nvme/host/core.c
++++ b/drivers/nvme/host/core.c
+@@ -2493,6 +2493,8 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
+ 		lim.features |= BLK_FEAT_WRITE_CACHE | BLK_FEAT_FUA;
+ 	else
+ 		lim.features &= ~(BLK_FEAT_WRITE_CACHE | BLK_FEAT_FUA);
++	if (ns->ctrl->quirks & NVME_QUIRK_NO_FUA)
++		lim.features &= ~BLK_FEAT_FUA;
+ 
+ 	if (info->is_rotational)
+ 		lim.features |= BLK_FEAT_ROTATIONAL;
+diff --git a/drivers/nvme/host/nvme.h b/drivers/nvme/host/nvme.h
+index 11d82eb62f67..0b353cb7cb08 100644
+--- a/drivers/nvme/host/nvme.h
++++ b/drivers/nvme/host/nvme.h
+@@ -192,6 +192,12 @@ enum nvme_quirks {
+ 	 * Admin queue DMA buffers must be page aligned
+ 	 */
+ 	NVME_QUIRK_ADMIN_PAGE_ALIGN		= (1 << 23),
++
++	/*
++	 * The device is extremely slow on FUA writes but fast on Flush;
++	 * do not advertise FUA so the block layer emulates it.
++	 */
++	NVME_QUIRK_NO_FUA			= (1 << 24),
+ };
+ 
+ static inline char *nvme_quirk_name(enum nvme_quirks q)
+@@ -245,6 +251,8 @@ static inline char *nvme_quirk_name(enum nvme_quirks q)
+ 		return "dmapool_align_512";
+ 	case NVME_QUIRK_ADMIN_PAGE_ALIGN:
+ 		return "admin_page_align";
++	case NVME_QUIRK_NO_FUA:
++		return "no_fua";
+ 	}
+ 
+ 	return "unknown";
+diff --git a/drivers/nvme/host/pci.c b/drivers/nvme/host/pci.c
+index fc245ed2dded..d09d1380cefc 100644
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -4266,6 +4266,8 @@ static const struct pci_device_id nvme_id_table[] = {
+ 		.driver_data = NVME_QUIRK_BOGUS_NID, },
+ 	{ PCI_DEVICE(0x1cc1, 0x5350),   /* ADATA XPG GAMMIX S50 */
+ 		.driver_data = NVME_QUIRK_BOGUS_NID, },
++	{ PCI_DEVICE(0x1cc1, 0x5370),   /* ADATA XPG GAMMIX S70 BLADE */
++		.driver_data = NVME_QUIRK_NO_FUA, },
+ 	{ PCI_DEVICE(0x1dbe, 0x5216),   /* Acer/INNOGRIT FA100/5216 NVMe SSD */
+ 		.driver_data = NVME_QUIRK_BOGUS_NID, },
+ 	{ PCI_DEVICE(0x1dbe, 0x5236),   /* ADATA XPG GAMMIX S70 */
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bean Huo <beanhuo@micron.com>
+Date: Fri, 27 Nov 2026 14:35:38 +0100
+Subject: [PATCH] nvme-pci: add NVME_QUIRK_APST_BUF_512 for Micron 2100AI/AT
+
+commit 0a2aa9e35308577f38dda20e123592a6354b0eb8 upstream.
+
+Signed-off-by: Bean Huo <beanhuo@micron.com>
+Signed-off-by: Gaurav Sinha <gsinha@micron.com>
+Signed-off-by: Keith Busch <kbusch@kernel.org>
+---
+ drivers/nvme/host/core.c | 14 ++++++++++++--
+ drivers/nvme/host/nvme.h |  7 +++++++
+ drivers/nvme/host/pci.c  |  5 +++--
+ 3 files changed, 22 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/nvme/host/core.c b/drivers/nvme/host/core.c
+index 0c4423d98f32..63626e94279e 100644
+--- a/drivers/nvme/host/core.c
++++ b/drivers/nvme/host/core.c
+@@ -2971,6 +2971,7 @@ static bool nvme_apst_get_transition_time(u64 total_latency,
+ static int nvme_configure_apst(struct nvme_ctrl *ctrl)
+ {
+ 	struct nvme_feat_auto_pst *table;
++	size_t len = sizeof(*table);
+ 	unsigned apste = 0;
+ 	u64 max_lat_us = 0;
+ 	__le64 target = 0;
+@@ -2991,7 +2992,16 @@ static int nvme_configure_apst(struct nvme_ctrl *ctrl)
+ 		return 0;
+ 	}
+ 
+-	table = kzalloc_obj(*table);
++	/*
++	 * Some controllers fetch 512 bytes for the 256 byte table.  Give them
++	 * a zeroed 512 byte buffer.  kmalloc aligns a power-of-two size to
++	 * that size, so the buffer never crosses a page and the extra fetch
++	 * stays inside it.
++	 */
++	if (ctrl->quirks & NVME_QUIRK_APST_BUF_512)
++		len = 512;
++
++	table = kzalloc(len, GFP_KERNEL);
+ 	if (!table)
+ 		return 0;
+ 
+@@ -3066,7 +3076,7 @@ static int nvme_configure_apst(struct nvme_ctrl *ctrl)
+ 
+ done:
+ 	ret = nvme_set_features(ctrl, NVME_FEAT_AUTO_PST, apste,
+-				table, sizeof(*table), NULL);
++				table, len, NULL);
+ 	if (ret)
+ 		dev_err(ctrl->device, "failed to set APST feature (%d)\n", ret);
+ 	kfree(table);
+diff --git a/drivers/nvme/host/nvme.h b/drivers/nvme/host/nvme.h
+index 0b353cb7cb08..94bb6fddb3ee 100644
+--- a/drivers/nvme/host/nvme.h
++++ b/drivers/nvme/host/nvme.h
+@@ -198,6 +198,11 @@ enum nvme_quirks {
+ 	 * do not advertise FUA so the block layer emulates it.
+ 	 */
+ 	NVME_QUIRK_NO_FUA			= (1 << 24),
++
++	/*
++	 * The controller fetches 512 bytes for the 256 byte APST table
++	 */
++	NVME_QUIRK_APST_BUF_512			= (1 << 25),
+ };
+ 
+ static inline char *nvme_quirk_name(enum nvme_quirks q)
+@@ -253,6 +258,8 @@ static inline char *nvme_quirk_name(enum nvme_quirks q)
+ 		return "admin_page_align";
+ 	case NVME_QUIRK_NO_FUA:
+ 		return "no_fua";
++	case NVME_QUIRK_APST_BUF_512:
++		return "apst_buf_512";
+ 	}
+ 
+ 	return "unknown";
+diff --git a/drivers/nvme/host/pci.c b/drivers/nvme/host/pci.c
+index d09d1380cefc..efd166118e5e 100644
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -4206,8 +4206,9 @@ static const struct pci_device_id nvme_id_table[] = {
+ 				NVME_QUIRK_IGNORE_DEV_SUBNQN, },
+ 	 { PCI_DEVICE(0x1344, 0x5407), /* Micron Technology Inc NVMe SSD */
+ 		.driver_data = NVME_QUIRK_IGNORE_DEV_SUBNQN },
+-	 { PCI_DEVICE(0x1344, 0x6001),   /* Micron Nitro NVMe */
+-		 .driver_data = NVME_QUIRK_BOGUS_NID, },
++	 { PCI_DEVICE(0x1344, 0x6001),   /* Micron 2100AI/AT NVMe SSD */
++		 .driver_data = NVME_QUIRK_BOGUS_NID |
++				NVME_QUIRK_APST_BUF_512, },
+ 	{ PCI_DEVICE(0x1344, 0x6004),	/* Micron 4100AT */
+ 		.driver_data = NVME_QUIRK_DMAPOOL_ALIGN_512, },
+ 	{ PCI_DEVICE(0x1e0f, 0x0032),	/* KIOXIA XG10d */
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Luke Macken <luke@phorex.org>
+Date: Mon, 30 Nov 2026 11:13:15 -0700
+Subject: [PATCH] nvme-pci: add NVME_QUIRK_DMAPOOL_ALIGN_512 for UMIS AM6B0
+
+commit ddd65481541673361b23ea7efd7981f2f2242cd0 upstream.
+
+Signed-off-by: Luke Macken <luke@phorex.org>
+Signed-off-by: Keith Busch <kbusch@kernel.org>
+---
+ drivers/nvme/host/pci.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/nvme/host/pci.c b/drivers/nvme/host/pci.c
+index efd166118e5e..d87cee168b60 100644
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -4235,6 +4235,8 @@ static const struct pci_device_id nvme_id_table[] = {
+ 		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
+ 	{ PCI_DEVICE(0x1cc4, 0x6302),   /* UMIS RPJTJ256MGE1QDY 256G */
+ 		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
++	{ PCI_DEVICE(0x1cc4, 0x6b04),   /* UMIS AM6B0 */
++		.driver_data = NVME_QUIRK_DMAPOOL_ALIGN_512, },
+ 	{ PCI_DEVICE(0x2646, 0x2262),   /* KINGSTON SKC2000 NVMe SSD */
+ 		.driver_data = NVME_QUIRK_NO_DEEPEST_PS, },
+ 	{ PCI_DEVICE(0x2646, 0x2263),   /* KINGSTON A2000 NVMe SSD  */
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Omar Alzand <omaribrahimfadel@gmail.com>
+Date: Sat, 21 Nov 2026 23:46:52 +0300
+Subject: [PATCH] nvme-pci: add NVME_QUIRK_DMAPOOL_ALIGN_512 for Micron 2200
+
+commit 13af0fe8022a9cf906af214600e885f3bf9e9676 upstream.
+
+Signed-off-by: Omar Alzand <omaribrahimfadel@gmail.com>
+Signed-off-by: Keith Busch <kbusch@kernel.org>
+---
+ drivers/nvme/host/pci.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/nvme/host/pci.c b/drivers/nvme/host/pci.c
+index d87cee168b60..288490f9c791 100644
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -4206,6 +4206,8 @@ static const struct pci_device_id nvme_id_table[] = {
+ 				NVME_QUIRK_IGNORE_DEV_SUBNQN, },
+ 	 { PCI_DEVICE(0x1344, 0x5407), /* Micron Technology Inc NVMe SSD */
+ 		.driver_data = NVME_QUIRK_IGNORE_DEV_SUBNQN },
++	{ PCI_DEVICE(0x1344, 0x5410),	/* Micron 2200 */
++		.driver_data = NVME_QUIRK_DMAPOOL_ALIGN_512, },
+ 	 { PCI_DEVICE(0x1344, 0x6001),   /* Micron 2100AI/AT NVMe SSD */
+ 		 .driver_data = NVME_QUIRK_BOGUS_NID |
+ 				NVME_QUIRK_APST_BUF_512, },

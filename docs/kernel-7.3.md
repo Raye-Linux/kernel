@@ -61,6 +61,7 @@ CachyOS, XanMod, Bazzite, Nobara or Clear Linux as its source).
 | `adios.patch` ADIOS 3.3.0r3, default on SSD/NVMe | Masahito Suzuki (firelzrd/adios), as published | `echo none > /sys/block/<dev>/queue/scheduler` |
 | `bbr3.patch` BBRv3, default congestion control | Google (github.com/google/bbr, bbr-v3-2026-09-16-01, 13 commits; one tcp.c context line moved) | `sysctl net.ipv4.tcp_congestion_control=cubic` |
 | `raye-desktop-defaults.patch` | Raye | each value is a sysctl, sysfs file or boot parameter (patch header) |
+| `backports-*.patch` laptop fixes from Linux 7.4 | their authors on kernel.org; each header names the upstream commit | no |
 | `v4l2loopback.patch` 0.15.4 | the v4l2loopback authors; Kconfig/Makefile lines Raye's | module not loaded unless used |
 | `steamdeck.patch` | Andrey Smirnov (Valve), Valve's kernel tree; Kconfig/Makefile lines Raye's | modules bind only on a Steam Deck |
 | `secure-boot-lockdown`, `module-signing-key`, `x86-64-v3`, `raye-headers-config` | Raye | - |

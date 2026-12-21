@@ -1,0 +1,1496 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dirga Yuza <dirgayuza123@gmail.com>
+Date: Fri, 11 Sep 2026 21:33:06 +0700
+Subject: [PATCH] ACPI: video: add backlight=native DMI quirk on Acer Nitro
+ AN515-58
+
+commit efed63bc78ede446f8bdc3b7b1730882016d332d upstream.
+
+Signed-off-by: Dirga Yuza <dirgayuza123@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/video_detect.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/acpi/video_detect.c b/drivers/acpi/video_detect.c
+index e3b69f876d24..3037fd18d420 100644
+--- a/drivers/acpi/video_detect.c
++++ b/drivers/acpi/video_detect.c
+@@ -929,6 +929,14 @@ static const struct dmi_system_id video_detect_dmi_table[] = {
+ 		DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN515-46"),
+ 		},
+ 	},
++	{
++	 .callback = video_detect_force_native,
++	 /* Acer Nitro AN515-58 */
++	 .matches = {
++		DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++		DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN515-58"),
++		},
++	},
+ 
+ 	/*
+ 	 * x86 android tablets which directly control the backlight through
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Navon John Lukose <navonjohnlukose@gmail.com>
+Date: Mon, 14 Sep 2026 19:12:16 +0530
+Subject: [PATCH] platform/x86: ideapad-laptop: Add Yoga Pro 7 14IAH10 Mode key
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 995b085f0e287fcab7075d635580dcf436cc8bab upstream.
+
+Signed-off-by: Navon John Lukose <navonjohnlukose@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/lenovo/ideapad-laptop.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/platform/x86/lenovo/ideapad-laptop.c b/drivers/platform/x86/lenovo/ideapad-laptop.c
+index 1335f4e48870..63186d655b34 100644
+--- a/drivers/platform/x86/lenovo/ideapad-laptop.c
++++ b/drivers/platform/x86/lenovo/ideapad-laptop.c
+@@ -1364,6 +1364,8 @@ static const struct key_entry ideapad_keymap[] = {
+ 	{ KE_KEY,	0x45 | IDEAPAD_WMI_KEY, { KEY_PROG3 } },
+ 	/* Performance toggle also Fn+Q, handled inside ideapad_wmi_notify() */
+ 	{ KE_KEY,	0x3d | IDEAPAD_WMI_KEY, { KEY_PROG4 } },
++	/* Mode, opens a profile chooser; the Fn+Q button cycles the profile */
++	{ KE_KEY,	0x46 | IDEAPAD_WMI_KEY, { KEY_PROG4 } },
+ 	/* shift + prtsc */
+ 	{ KE_KEY,   0x2d | IDEAPAD_WMI_KEY, { KEY_SELECTIVE_SCREENSHOT } },
+ 	{ KE_KEY,   0x29 | IDEAPAD_WMI_KEY, { KEY_TOUCHPAD_TOGGLE } },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tinoy Thomas <yo@t69.dev>
+Date: Wed, 5 Aug 2026 05:56:18 -0500
+Subject: [PATCH] platform/x86: asus-wmi: add tablet-mode switch quirk for ASUS
+ ProArt PX13
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit aa5e0d0fa3cce4e5e54e51b68676ce659a6fd156 upstream.
+
+Signed-off-by: Tinoy Thomas <yo@t69.dev>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-nb-wmi.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-nb-wmi.c b/drivers/platform/x86/asus-nb-wmi.c
+index aeb461b1644d..5f8cdd92aa59 100644
+--- a/drivers/platform/x86/asus-nb-wmi.c
++++ b/drivers/platform/x86/asus-nb-wmi.c
+@@ -137,6 +137,10 @@ static struct quirk_entry quirk_asus_use_lid_flip_devid = {
+ 	.tablet_switch_mode = asus_wmi_lid_flip_devid,
+ };
+ 
++static struct quirk_entry quirk_asus_proart_px13 = {
++	.tablet_switch_mode = asus_wmi_lid_flip_devid,
++};
++
+ static struct quirk_entry quirk_asus_tablet_mode = {
+ 	.wmi_backlight_set_devstate = true,
+ 	.tablet_switch_mode = asus_wmi_lid_flip_rog_devid,
+@@ -562,6 +566,15 @@ static const struct dmi_system_id asus_quirks[] = {
+ 		},
+ 		.driver_data = &quirk_asus_z13,
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "ASUS ProArt PX13",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "HN7306WV"),
++		},
++		.driver_data = &quirk_asus_proart_px13,
++	},
+ 	{},
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Tue, 11 Aug 2026 08:57:03 +0200
+Subject: [PATCH] platform/x86: asus-armoury: Add power limits quirk for
+ GA401IHR
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit f03ec815842c4593f0d743ae21b11bb399137668 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 0e301d663d0c..6dfe5ddfe4ac 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1056,6 +1056,20 @@ static const struct dmi_system_id power_limits[] = {
+ 			.requires_fan_curve = true,
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "GA401IHR"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_max = 80,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 80,
++				.ppt_pl2_sppt_min = 15,
++			},
++			.requires_fan_curve = true,
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GA401Q"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mohsen Tahmasebi <moh53n@moh53n.net>
+Date: Wed, 19 Aug 2026 18:31:56 +0330
+Subject: [PATCH] platform/x86: acer-wmi: use bool for boolean quirk fields
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 93f8ae8a26ba5c9bb43c207384db36756c7f357f upstream.
+
+Signed-off-by: Mohsen Tahmasebi <moh53n@moh53n.net>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 26 +++++++++++++-------------
+ 1 file changed, 13 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index 61ae622c93d9..fd011dda0fb1 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -400,11 +400,11 @@ struct quirk_entry {
+ 	u8 mailled;
+ 	s8 brightness;
+ 	u8 bluetooth;
+-	u8 turbo;
++	bool turbo;
+ 	u8 cpu_fans;
+ 	u8 gpu_fans;
+-	u8 predator_v4;
+-	u8 pwm;
++	bool predator_v4;
++	bool pwm;
+ };
+ 
+ static struct quirk_entry *quirks;
+@@ -456,34 +456,34 @@ static struct quirk_entry quirk_acer_travelmate_2490 = {
+ };
+ 
+ static struct quirk_entry quirk_acer_nitro_an515_58 = {
+-	.predator_v4 = 1,
+-	.pwm = 1,
++	.predator_v4 = true,
++	.pwm = true,
+ };
+ 
+ static struct quirk_entry quirk_acer_predator_ph315_53 = {
+-	.turbo = 1,
++	.turbo = true,
+ 	.cpu_fans = 1,
+ 	.gpu_fans = 1,
+ };
+ 
+ static struct quirk_entry quirk_acer_predator_ph16_72 = {
+-	.turbo = 1,
++	.turbo = true,
+ 	.cpu_fans = 1,
+ 	.gpu_fans = 1,
+-	.predator_v4 = 1,
+-	.pwm = 1,
++	.predator_v4 = true,
++	.pwm = true,
+ };
+ 
+ static struct quirk_entry quirk_acer_predator_pt14_51 = {
+-	.turbo = 1,
++	.turbo = true,
+ 	.cpu_fans = 1,
+ 	.gpu_fans = 1,
+-	.predator_v4 = 1,
+-	.pwm = 1,
++	.predator_v4 = true,
++	.pwm = true,
+ };
+ 
+ static struct quirk_entry quirk_acer_predator_v4 = {
+-	.predator_v4 = 1,
++	.predator_v4 = true,
+ };
+ 
+ /* This AMW0 laptop has no bluetooth */
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mohsen Tahmasebi <moh53n@moh53n.net>
+Date: Wed, 19 Aug 2026 18:31:57 +0330
+Subject: [PATCH] platform/x86: acer-wmi: split hwmon from platform profile
+ quirk
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 4bee415640e9fcb4fb0655a7ba3ea96eff424ac9 upstream.
+
+Signed-off-by: Mohsen Tahmasebi <moh53n@moh53n.net>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 27 +++++++++++++++++----------
+ 1 file changed, 17 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index fd011dda0fb1..e551110dc811 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -403,7 +403,8 @@ struct quirk_entry {
+ 	bool turbo;
+ 	u8 cpu_fans;
+ 	u8 gpu_fans;
+-	bool predator_v4;
++	bool hwmon;
++	bool platform_profile;
+ 	bool pwm;
+ };
+ 
+@@ -421,9 +422,11 @@ static void __init set_quirks(void)
+ 		interface->capability |= ACER_CAP_TURBO_OC | ACER_CAP_TURBO_LED
+ 					 | ACER_CAP_TURBO_FAN;
+ 
+-	if (quirks->predator_v4)
+-		interface->capability |= ACER_CAP_PLATFORM_PROFILE |
+-					 ACER_CAP_HWMON;
++	if (quirks->hwmon)
++		interface->capability |= ACER_CAP_HWMON;
++
++	if (quirks->platform_profile)
++		interface->capability |= ACER_CAP_PLATFORM_PROFILE;
+ 
+ 	if (quirks->pwm)
+ 		interface->capability |= ACER_CAP_PWM;
+@@ -456,7 +459,8 @@ static struct quirk_entry quirk_acer_travelmate_2490 = {
+ };
+ 
+ static struct quirk_entry quirk_acer_nitro_an515_58 = {
+-	.predator_v4 = true,
++	.hwmon = true,
++	.platform_profile = true,
+ 	.pwm = true,
+ };
+ 
+@@ -470,7 +474,8 @@ static struct quirk_entry quirk_acer_predator_ph16_72 = {
+ 	.turbo = true,
+ 	.cpu_fans = 1,
+ 	.gpu_fans = 1,
+-	.predator_v4 = true,
++	.hwmon = true,
++	.platform_profile = true,
+ 	.pwm = true,
+ };
+ 
+@@ -478,12 +483,14 @@ static struct quirk_entry quirk_acer_predator_pt14_51 = {
+ 	.turbo = true,
+ 	.cpu_fans = 1,
+ 	.gpu_fans = 1,
+-	.predator_v4 = true,
++	.hwmon = true,
++	.platform_profile = true,
+ 	.pwm = true,
+ };
+ 
+ static struct quirk_entry quirk_acer_predator_v4 = {
+-	.predator_v4 = true,
++	.hwmon = true,
++	.platform_profile = true,
+ };
+ 
+ /* This AMW0 laptop has no bluetooth */
+@@ -2194,7 +2201,7 @@ static const struct platform_profile_ops acer_predator_v4_platform_profile_ops =
+ 
+ static int acer_platform_profile_setup(struct platform_device *device)
+ {
+-	if (quirks->predator_v4) {
++	if (quirks->platform_profile) {
+ 		platform_profile_device = devm_platform_profile_register(
+ 			&device->dev, "acer-wmi", NULL, &acer_predator_v4_platform_profile_ops);
+ 		if (IS_ERR(platform_profile_device))
+@@ -2211,7 +2218,7 @@ static int acer_thermal_profile_change(void)
+ 	 * This mode key will either cycle through each mode or toggle the
+ 	 * most performant profile.
+ 	 */
+-	if (quirks->predator_v4) {
++	if (quirks->platform_profile) {
+ 		u8 current_tp;
+ 		int err, tp;
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ruzal Daminov <daminovruzal7@gmail.com>
+Date: Wed, 19 Aug 2026 11:38:36 +0300
+Subject: [PATCH] platform/x86: huawei-wmi: add camera toggle keycode
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 885b55bcd2336c578821b0788aac95c4679d68e3 upstream.
+
+Signed-off-by: Ruzal Daminov <daminovruzal7@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/huawei-wmi.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/huawei-wmi.c b/drivers/platform/x86/huawei-wmi.c
+index d6aaf14d66a5..96ee9a97c9b8 100644
+--- a/drivers/platform/x86/huawei-wmi.c
++++ b/drivers/platform/x86/huawei-wmi.c
+@@ -79,6 +79,7 @@ static const struct key_entry huawei_wmi_keymap[] = {
+ 	{ KE_KEY,    0x285, { KEY_VOLUMEDOWN } },
+ 	{ KE_KEY,    0x286, { KEY_VOLUMEUP } },
+ 	{ KE_KEY,    0x287, { KEY_MICMUTE } },
++	{ KE_KEY,    0x288, { KEY_CAMERA_ACCESS_TOGGLE } },
+ 	{ KE_KEY,    0x289, { KEY_WLAN } },
+ 	// Huawei |M| key
+ 	{ KE_KEY,    0x28a, { KEY_CONFIG } },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Suryansh Singh <technosfan14@gmail.com>
+Date: Sun, 23 Aug 2026 13:39:46 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add OMEN board 8D42 thermal profile
+ support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 84192e252ebeffa973bb6900c60500bd88adf3fe upstream.
+
+Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 5582feea3c36..12ef91eb846d 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -328,6 +328,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D41") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D42") },
++		.driver_data = (void *)&omen_v1_no_ec_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D87") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Suryansh Singh <technosfan14@gmail.com>
+Date: Thu, 27 Aug 2026 20:52:26 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add OMEN board 8D40 thermal profile
+ support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 73acb8e40710f5b9e06b5d221e6208b279eab5fe upstream.
+
+Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 12ef91eb846d..d6b8c7774f19 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -324,6 +324,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D26") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D40") },
++		.driver_data = (void *)&omen_v1_no_ec_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D41") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Krishna Chomal <krishna.chomal108@gmail.com>
+Date: Sat, 29 Aug 2026 12:48:43 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add support for Omen 16-am0xxx (8D3F)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit cde132040fcbcad19f7b6a1988873513f5679eeb upstream.
+
+Signed-off-by: Krishna Chomal <krishna.chomal108@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index d6b8c7774f19..1af1b14c5c68 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -324,6 +324,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D26") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D3F") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D40") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Murat Bayraktar <bob65536@proton.me>
+Date: Sun, 6 Sep 2026 13:47:30 -0400
+Subject: [PATCH] platform/x86/amd/pmc: Add HP Laptop 14-fq1xxx to s2idle quirk
+ list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 4981fb7fe9eb1af526236384e8e0505d8c18928e upstream.
+
+Signed-off-by: Murat Bayraktar <bob65536@proton.me>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/amd/pmc/pmc-quirks.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/platform/x86/amd/pmc/pmc-quirks.c b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+index 09a30f333759..e662b123ecee 100644
+--- a/drivers/platform/x86/amd/pmc/pmc-quirks.c
++++ b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+@@ -280,6 +280,15 @@ static const struct dmi_system_id fwbug_list[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "83N1"),
+ 		}
+ 	},
++	{
++		.ident = "HP Laptop 14-fq1xxx",
++		.driver_data = &quirk_s2idle_spurious_8042,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "HP"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "HP Laptop 14-fq1xxx"),
++			DMI_MATCH(DMI_BOARD_NAME, "887C"),
++		}
++	},
+ 	/* https://gitlab.freedesktop.org/drm/amd/-/issues/2684 */
+ 	{
+ 		.ident = "HP Laptop 15s-eq2xxx",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Walid Elonok <walidelonk@gmail.com>
+Date: Sun, 13 Sep 2026 06:46:45 +0100
+Subject: [PATCH] platform/x86: hp-wmi: Add support for HP Laptop 15-fd1xxx
+ (board 8DE1)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit f7e9ca1f7e1a0ff2d6d8a0b20d52c9383cd0829d upstream.
+
+Signed-off-by: Walid Elonok <walidelonk@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 1af1b14c5c68..8a01616e7627 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -352,6 +352,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8DD6") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8DE1") },
++		.driver_data = (void *)&victus_s_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8E35") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: BurningHoryd <sjunhyuk1@gmail.com>
+Date: Wed, 16 Sep 2026 21:19:09 -0400
+Subject: [PATCH] platform/x86: hp-wmi: Add board 8E41 (OMEN Transcend 14) to
+ feature board list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 93f2e0df286698612b1a629589394b29b03fa45d upstream.
+
+Signed-off-by: BurningHoryd <sjunhyuk1@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 8a01616e7627..a64da2959bef 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -360,6 +360,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8E35") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8E41") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{},
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Sat, 19 Sep 2026 07:16:17 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for G614FM
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit d7fc7bb66283476ceab2c8e39b03f66842f7d230 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 32 +++++++++++++++++++++++++++++
+ 1 file changed, 32 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 6dfe5ddfe4ac..0115a9f295fa 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -2002,6 +2002,38 @@ static const struct dmi_system_id power_limits[] = {
+ 			.requires_fan_curve = true,
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "G614FM"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 30,
++				.ppt_pl1_spl_max = 120,
++				.ppt_pl2_sppt_min = 65,
++				.ppt_pl2_sppt_def = 140,
++				.ppt_pl2_sppt_max = 165,
++				.ppt_pl3_fppt_min = 65,
++				.ppt_pl3_fppt_def = 140,
++				.ppt_pl3_fppt_max = 165,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++				.nv_dynamic_boost_min = 5,
++				.nv_dynamic_boost_max = 15,
++			},
++			.dc_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 25,
++				.ppt_pl1_spl_max = 65,
++				.ppt_pl2_sppt_min = 25,
++				.ppt_pl2_sppt_max = 65,
++				.ppt_pl3_fppt_min = 35,
++				.ppt_pl3_fppt_max = 75,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++			},
++			.requires_fan_curve = true,
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "G614FP"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Justin Vargas <justinyvar@gmail.com>
+Date: Sun, 20 Sep 2026 01:39:18 -0400
+Subject: [PATCH] platform/x86: acer-wmi: Add support for Acer Nitro ANV15-51
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 9319f8ff83941d63658d230b3f02138764fceadc upstream.
+
+Signed-off-by: Justin Vargas <justinyvar@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index e551110dc811..2766c13214ce 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -470,6 +470,14 @@ static struct quirk_entry quirk_acer_predator_ph315_53 = {
+ 	.gpu_fans = 1,
+ };
+ 
++static struct quirk_entry quirk_acer_nitro_anv15_51 = {
++	.cpu_fans = 1,
++	.gpu_fans = 1,
++	.hwmon = true,
++	.platform_profile = true,
++	.pwm = true,
++};
++
+ static struct quirk_entry quirk_acer_predator_ph16_72 = {
+ 	.turbo = true,
+ 	.cpu_fans = 1,
+@@ -669,6 +677,15 @@ static const struct dmi_system_id acer_quirks[] __initconst = {
+ 		},
+ 		.driver_data = &quirk_acer_nitro_an515_58,
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "Acer Nitro ANV15-51",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro ANV15-51"),
++		},
++		.driver_data = &quirk_acer_nitro_anv15_51,
++	},
+ 	{
+ 		.callback = dmi_matched,
+ 		.ident = "Acer Predator PH315-53",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Antheas Kapenekakis <lkml@antheas.dev>
+Date: Sun, 20 Sep 2026 21:04:38 +0200
+Subject: [PATCH] platform/x86: oxpec: Add OneXPlayer 3 quirk
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 493f34eacd779e6551e5405440008ea5488c22b0 upstream.
+
+Signed-off-by: Antheas Kapenekakis <lkml@antheas.dev>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/oxpec.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/platform/x86/oxpec.c b/drivers/platform/x86/oxpec.c
+index 38c272995437..c4c4babe8e30 100644
+--- a/drivers/platform/x86/oxpec.c
++++ b/drivers/platform/x86/oxpec.c
+@@ -223,6 +223,13 @@ static const struct dmi_system_id dmi_table[] = {
+ 		},
+ 		.driver_data = (void *)oxp_g1_i,
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_VENDOR, "ONE-NETBOOK"),
++			DMI_EXACT_MATCH(DMI_BOARD_NAME, "ONEXPLAYER 3"),
++		},
++		.driver_data = (void *)oxp_g1_i,
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_VENDOR, "ONE-NETBOOK"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Suryansh Singh <technosfan14@gmail.com>
+Date: Sun, 27 Sep 2026 15:27:00 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add Victus 15-fb3xxx support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 955d32f51373828a6034a6d76eaef1857ff331d1 upstream.
+
+Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index a64da2959bef..07d495be3596 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -348,6 +348,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D88") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8DD0") },
++		.driver_data = (void *)&omen_v1_no_ec_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8DD6") },
+ 		.driver_data = (void *)&omen_v1_no_ec_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nikolay Plastinin <plaztininikolai@gmail.com>
+Date: Thu, 24 Sep 2026 01:48:02 +0800
+Subject: [PATCH] platform/x86: asus-nb-wmi: add tablet mode quirk for ROG Flow
+ X13 GV302X
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit df1e0e62030849c5929d0e0cc13f21864fbeefd4 upstream.
+
+Signed-off-by: Nikolay Plastinin <plaztininikolai@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-nb-wmi.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-nb-wmi.c b/drivers/platform/x86/asus-nb-wmi.c
+index 5f8cdd92aa59..2d29530564dd 100644
+--- a/drivers/platform/x86/asus-nb-wmi.c
++++ b/drivers/platform/x86/asus-nb-wmi.c
+@@ -503,6 +503,16 @@ static const struct dmi_system_id asus_quirks[] = {
+ 		},
+ 		.driver_data = &quirk_asus_tablet_mode,
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "ASUS ROG FLOW X13",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK COMPUTER INC."),
++			/* Match GV302X* */
++			DMI_MATCH(DMI_PRODUCT_NAME, "GV302X"),
++		},
++		.driver_data = &quirk_asus_tablet_mode,
++	},
+ 	{
+ 		.callback = dmi_matched,
+ 		.ident = "ASUS ROG FLOW X16",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bruno BOI <bruno.boi@bobtopus.eu>
+Date: Mon, 28 Sep 2026 18:06:07 +0200
+Subject: [PATCH] platform/x86/amd/pmc: Add Thinkpad L14 Gen3 (21C5) to
+ quirk_s2idle_bug
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 91fd0e5a4efbcbbe37f0831a5ad32d6b029dfeb4 upstream.
+
+Signed-off-by: Bruno BOI <bruno.boi@bobtopus.eu>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/amd/pmc/pmc-quirks.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/platform/x86/amd/pmc/pmc-quirks.c b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+index e662b123ecee..1592a45315cb 100644
+--- a/drivers/platform/x86/amd/pmc/pmc-quirks.c
++++ b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+@@ -254,6 +254,15 @@ static const struct dmi_system_id fwbug_list[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "21C6"),
+ 		}
+ 	},
++	/* https://bugzilla.kernel.org/show_bug.cgi?id=221273 */
++	{
++		.ident = "Thinkpad L14 Gen3",
++		.driver_data = &quirk_s2idle_bug,
++		.matches = {
++			DMI_MATCH(DMI_BOARD_VENDOR, "LENOVO"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "21C5"),
++		}
++	},
+ 	/* https://gitlab.freedesktop.org/drm/amd/-/issues/4434 */
+ 	{
+ 		.ident = "Lenovo Yoga 6 13ALC6",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Tue, 29 Sep 2026 20:16:55 +0200
+Subject: [PATCH] platform/x86/amd/pmc: Add spurious_8042 to ASUS ROG Flow Z13
+ GZ302EA
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit dea72765985fc49519dcfcfe6a81e291e7242da1 upstream.
+
+Signed-off-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/amd/pmc/pmc-quirks.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/platform/x86/amd/pmc/pmc-quirks.c b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+index 1592a45315cb..fed6c51879fc 100644
+--- a/drivers/platform/x86/amd/pmc/pmc-quirks.c
++++ b/drivers/platform/x86/amd/pmc/pmc-quirks.c
+@@ -143,6 +143,14 @@ static const struct dmi_system_id fwbug_list[] = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "RC73YA"),
+ 		}
+ 	},
++	{
++		.ident = "ASUS ROG Flow Z13 GZ302EA",
++		.driver_data = &quirk_spurious_8042,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUS"),
++			DMI_MATCH(DMI_BOARD_NAME, "GZ302EA"),
++		}
++	},
+ 	/* https://bugzilla.kernel.org/show_bug.cgi?id=218024 */
+ 	{
+ 		.ident = "V14 G4 AMN",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shuwen Bao <baoshuwen2013@outlook.com>
+Date: Wed, 7 Oct 2026 11:08:36 +0800
+Subject: [PATCH] platform/x86: hp-wmi: add support for OMEN 16-am2xxx boards
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 2cd10a35f3f09c49698956d32c6374fbdc03245d upstream.
+
+Signed-off-by: Shuwen Bao <baoshuwen2013@outlook.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 07d495be3596..534b6b992ea3 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -368,6 +368,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8E41") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8F1C") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{},
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mert=20Erdo=C4=9Fan?= <mrterdo75@gmail.com>
+Date: Thu, 15 Oct 2026 01:15:41 +0300
+Subject: [PATCH] platform/x86: hp-wmi: Add Victus 16-d1xxx board 8A26 support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 42ae226dee4e506bec95f497421b3235a66a4341 upstream.
+
+Signed-off-by: Mert Erdoğan <mrterdo75@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 534b6b992ea3..0a516044e53d 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -236,6 +236,7 @@ static const char * const omen_timed_thermal_profile_boards[] = {
+ static const char * const victus_thermal_profile_boards[] = {
+ 	"88F8",
+ 	"8A25",
++	"8A26",
+ };
+ 
+ /* DMI board-specific feature data for Omen and Victus laptops. */
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mert=20Erdo=C4=9Fan?= <mrterdo75@gmail.com>
+Date: Thu, 15 Oct 2026 01:15:42 +0300
+Subject: [PATCH] platform/x86: hp-wmi: Add Victus 16-e0xxx board 88EE support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit ae4710d689c86029f6bea51fc444616c266190ce upstream.
+
+Signed-off-by: Mert Erdoğan <mrterdo75@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 0a516044e53d..2c4108b4dc6c 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -232,8 +232,9 @@ static const char * const omen_timed_thermal_profile_boards[] = {
+ 	"8BAD",
+ };
+ 
+-/* DMI Board names of Victus 16-d laptops */
++/* DMI Board names of Victus 16-d and 16-e laptops */
+ static const char * const victus_thermal_profile_boards[] = {
++	"88EE",
+ 	"88F8",
+ 	"8A25",
+ 	"8A26",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alexey Subbota <subbota-job@yandex.ru>
+Date: Wed, 14 Oct 2026 02:22:28 +0500
+Subject: [PATCH] platform/x86: msi-ec: Add MSI Creator Z16 A11UE EC firmware
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 68f1b80d34d3a3d47d4de704485c071a6c29d023 upstream.
+
+Signed-off-by: Alexey Subbota <subbota-job@yandex.ru>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/msi-ec.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/msi-ec.c b/drivers/platform/x86/msi-ec.c
+index 1762551e072a..554f237eed3b 100644
+--- a/drivers/platform/x86/msi-ec.c
++++ b/drivers/platform/x86/msi-ec.c
+@@ -1132,6 +1132,7 @@ static struct msi_ec_conf CONF13 __initdata = {
+ };
+ 
+ static const char * const ALLOWED_FW_14[] __initconst = {
++	"1571EMS1.106", // Creator Z16 A11UE
+ 	"1824EMS1.108", // Raider 18 HX AI A2XWJG (MS-1824)
+ 	"182LIMS1.108", // Vector A18 HX A9WHG
+ 	"182LIMS1.111", // MSI Raider A18 HX A9WJG / Vector A18 HX A9WHG
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Derek J. Clark" <derekjohn.clark@gmail.com>
+Date: Sun, 18 Oct 2026 09:06:03 -0700
+Subject: [PATCH] platform/x86: asus-armoury: Add XBOX ROG Ally X 20 Tunables
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 148794d9f0d29e25283978302c41533b81b20b8c upstream.
+
+Signed-off-by: Derek J. Clark <derekjohn.clark@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 0115a9f295fa..4533680c6b0b 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -2596,6 +2596,32 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "RC74XA"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 7,
++				.ppt_pl1_spl_max = 35,
++				.ppt_pl2_sppt_min = 13,
++				.ppt_pl2_sppt_max = 45,
++				.ppt_pl3_fppt_min = 19,
++				.ppt_pl3_fppt_max = 55,
++			},
++			.dc_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 7,
++				.ppt_pl1_spl_def = 17,
++				.ppt_pl1_spl_max = 35,
++				.ppt_pl2_sppt_min = 13,
++				.ppt_pl2_sppt_def = 21,
++				.ppt_pl2_sppt_max = 45,
++				.ppt_pl3_fppt_min = 19,
++				.ppt_pl3_fppt_def = 26,
++				.ppt_pl3_fppt_max = 55,
++			},
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dennis Nilsson <kontakt@dennisnilsson.se>
+Date: Sat, 17 Oct 2026 10:33:58 +0200
+Subject: [PATCH] platform/x86: acer-wmi: Cycle platform profile on mode key
+ 0x4
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit d92df6048d22799d04c98616cc42f0601c0edcab upstream.
+
+Signed-off-by: Dennis Nilsson <kontakt@dennisnilsson.se>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index 2766c13214ce..ea80e3c5caed 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -2554,8 +2554,13 @@ static void acer_wmi_notify(union acpi_object *obj, void *context)
+ 		acer_kbd_dock_event(&return_value);
+ 		break;
+ 	case WMID_GAMING_TURBO_KEY_EVENT:
+-		if (return_value.key_num == 0x4)
+-			acer_toggle_turbo();
++		if (return_value.key_num == 0x4) {
++			/* Models without a turbo button report their mode key as 0x4 */
++			if (has_cap(ACER_CAP_TURBO_LED))
++				acer_toggle_turbo();
++			else if (has_cap(ACER_CAP_PLATFORM_PROFILE))
++				acer_thermal_profile_change();
++		}
+ 		if (return_value.key_num == 0x5 && has_cap(ACER_CAP_PLATFORM_PROFILE))
+ 			acer_thermal_profile_change();
+ 		break;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dennis Nilsson <kontakt@dennisnilsson.se>
+Date: Sat, 17 Oct 2026 10:33:59 +0200
+Subject: [PATCH] platform/x86: acer-wmi: Add support for Acer Nitro AN16-41
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 164de1f81266bcac60ccc1580b02241447047621 upstream.
+
+Signed-off-by: Dennis Nilsson <kontakt@dennisnilsson.se>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index ea80e3c5caed..f8912a1cf1d9 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -668,6 +668,15 @@ static const struct dmi_system_id acer_quirks[] __initconst = {
+ 		},
+ 		.driver_data = &quirk_acer_travelmate_2490,
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "Acer Nitro AN16-41",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN16-41"),
++		},
++		.driver_data = &quirk_acer_nitro_an515_58,
++	},
+ 	{
+ 		.callback = dmi_matched,
+ 		.ident = "Acer Nitro AN515-58",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:13 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for G713QR
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 1d1efe639126366408c36adb72e063559bda9daa upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 4533680c6b0b..ede0e174e2f8 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1056,6 +1056,19 @@ static const struct dmi_system_id power_limits[] = {
+ 			.requires_fan_curve = true,
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "G713QR"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_max = 80,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 80,
++				.ppt_pl2_sppt_min = 15,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GA401IHR"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:14 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for
+ FA608PM
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 43e909d10d5d5704efcd51d2b5c4659655efe8ab upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index ede0e174e2f8..87e26bfa6e3c 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -713,6 +713,37 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "FA608PM"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.nv_dynamic_boost_max = 15,
++				.nv_dynamic_boost_min = 10,
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.nv_tgp_max = 100,
++				.nv_tgp_min = 55,
++				.ppt_pl1_spl_max = 100,
++				.ppt_pl1_spl_min = 45,
++				.ppt_pl2_sppt_max = 115,
++				.ppt_pl2_sppt_min = 60,
++				.ppt_pl3_fppt_max = 135,
++				.ppt_pl3_fppt_min = 80,
++			},
++			.dc_data = &(struct power_limits) {
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_max = 68,
++				.ppt_pl1_spl_min = 35,
++				.ppt_pl2_sppt_max = 71,
++				.ppt_pl2_sppt_min = 36,
++				.ppt_pl3_fppt_max = 74,
++				.ppt_pl3_fppt_min = 70,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "FA608UM"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:15 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for
+ FA608UH
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 8b2403c1a187fdf7170467822ac5d1deb8499ffa upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 33 +++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 87e26bfa6e3c..ffcc47364fb9 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -744,6 +744,39 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "FA608UH"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.nv_dynamic_boost_max = 15,
++				.nv_dynamic_boost_min = 10,
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.nv_tgp_max = 100,
++				.nv_tgp_min = 55,
++				.ppt_pl1_spl_max = 90,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 90,
++				.ppt_pl2_sppt_min = 35,
++				.ppt_pl3_fppt_max = 90,
++				.ppt_pl3_fppt_min = 35,
++			},
++			.dc_data = &(struct power_limits) {
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_def = 45,
++				.ppt_pl1_spl_max = 65,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_def = 54,
++				.ppt_pl2_sppt_max = 65,
++				.ppt_pl2_sppt_min = 35,
++				.ppt_pl3_fppt_max = 65,
++				.ppt_pl3_fppt_min = 35,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "FA608UM"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:16 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for
+ FA608UP
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 38146854b074a5f3f9b2bec6f6381f0c10b59840 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 33 +++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index ffcc47364fb9..158bbbbc97e4 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -813,6 +813,39 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "FA608UP"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.nv_dynamic_boost_max = 15,
++				.nv_dynamic_boost_min = 10,
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.nv_tgp_max = 100,
++				.nv_tgp_min = 55,
++				.ppt_pl1_spl_max = 90,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 90,
++				.ppt_pl2_sppt_min = 35,
++				.ppt_pl3_fppt_max = 90,
++				.ppt_pl3_fppt_min = 35,
++			},
++			.dc_data = &(struct power_limits) {
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_def = 45,
++				.ppt_pl1_spl_max = 65,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_def = 54,
++				.ppt_pl2_sppt_max = 65,
++				.ppt_pl2_sppt_min = 35,
++				.ppt_pl3_fppt_max = 65,
++				.ppt_pl3_fppt_min = 35,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "FA608WI"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:17 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for
+ GA402NV
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit a2cc819aac6877258a8222ae40a3b349d844e2a9 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 158bbbbc97e4..0848df5ca226 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1226,6 +1226,37 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "GA402NV"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.nv_dynamic_boost_max = 25,
++				.nv_dynamic_boost_min = 5,
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_def = 35,
++				.ppt_pl1_spl_max = 80,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_def = 65,
++				.ppt_pl2_sppt_max = 80,
++				.ppt_pl2_sppt_min = 25,
++				.ppt_pl3_fppt_max = 80,
++				.ppt_pl3_fppt_min = 35,
++			},
++			.dc_data = &(struct power_limits) {
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_max = 35,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 35,
++				.ppt_pl2_sppt_min = 25,
++				.ppt_pl3_fppt_max = 65,
++				.ppt_pl3_fppt_min = 35,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			// This model is full AMD. No Nvidia dGPU.
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:18 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for G533QS
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit eb588e8506d0a8736d9176cccdf6b42af3a12c99 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 0848df5ca226..f4f36a5bf645 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1153,6 +1153,19 @@ static const struct dmi_system_id power_limits[] = {
+ 			.requires_fan_curve = true,
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "G533QS"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_max = 80,
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl2_sppt_max = 80,
++				.ppt_pl2_sppt_min = 15,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "G713QR"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Marco Scardovi <scardracs@disroot.org>
+Date: Wed, 21 Oct 2026 09:08:19 +0200
+Subject: [PATCH] platform/x86: asus-armoury: add power limits quirk for
+ GU605CM
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 61be8edd585af9390b3f967ac0d3e07b7dbbbfe1 upstream.
+
+Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index f4f36a5bf645..2666181a1a5e 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1655,6 +1655,37 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "GU605CM"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.nv_dynamic_boost_max = 15,
++				.nv_dynamic_boost_min = 5,
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.nv_tgp_max = 95,
++				.nv_tgp_min = 55,
++				.ppt_pl1_spl_def = 85,
++				.ppt_pl1_spl_max = 75,
++				.ppt_pl1_spl_min = 45,
++				.ppt_pl2_sppt_def = 110,
++				.ppt_pl2_sppt_max = 95,
++				.ppt_pl2_sppt_min = 56,
++			},
++			.dc_data = &(struct power_limits) {
++				.nv_temp_target_max = 87,
++				.nv_temp_target_min = 75,
++				.ppt_pl1_spl_def = 85,
++				.ppt_pl1_spl_max = 75,
++				.ppt_pl1_spl_min = 25,
++				.ppt_pl2_sppt_def = 110,
++				.ppt_pl2_sppt_max = 95,
++				.ppt_pl2_sppt_min = 32,
++			},
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GU605CP"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Suryansh Singh <technosfan14@gmail.com>
+Date: Sun, 23 Aug 2026 12:54:07 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add OMEN board 8A18 thermal profile
+ support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 6241e07ab561fa017b0eb63f785b98aefcfb2477 upstream.
+
+Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 2c4108b4dc6c..7b071bb76053 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -208,7 +208,7 @@ static const char * const omen_thermal_profile_boards[] = {
+ 	"886B", "886C", "88C8", "88CB", "88D1", "88D2", "88F4", "88F5", "88F6",
+ 	"88F7", "88FD", "88FE", "88FF",
+ 	"8900", "8901", "8902", "8912", "8917", "8918", "8949", "894A", "89EB",
+-	"8A15", "8A17", "8A42", "8A43",
++	"8A15", "8A17", "8A18", "8A42", "8A43",
+ 	"8BAD",
+ 	"8C58",
+ 	"8E41",
