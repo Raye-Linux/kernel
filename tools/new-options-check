@@ -1,0 +1,25 @@
+#!/bin/sh
+# Usage: new-options-check .config BASE_CONFIG drivers-off.list FRAGMENT...
+# Lists the options that are off, that the base configuration never heard
+# of and that nobody decided about.
+set -eu
+[ $# -ge 3 ] || { echo "usage: $0 .config base drivers-off.list fragment..." >&2; exit 2; }
+config=$1 base=$2 off=$3
+shift 3
+new=$(awk '
+    function name(line) {
+        if (match(line, /^(# )?CONFIG_[A-Za-z0-9_]+/)) {
+            line = substr(line, RSTART, RLENGTH); sub(/^(# )?CONFIG_/, "", line)
+            return line
+        }
+        return ""
+    }
+    FILENAME == off { sub(/#.*/, ""); for (i = 1; i <= NF; i++) known[$i] = 1; next }
+    FILENAME != config { n = name($0); if (n != "") known[n] = 1; next }
+    / is not set$/ { n = name($0); if (n != "" && !(n in known)) print n }
+' off="$off" config="$config" "$off" "$base" "$@" "$config")
+[ -z "$new" ] || {
+    echo "new kernel options that are off, add each to drivers.config or drivers-off.list:" >&2
+    printf '%s\n' "$new" >&2
+    exit 1
+}

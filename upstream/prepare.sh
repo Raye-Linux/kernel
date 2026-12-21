@@ -40,7 +40,7 @@ case ${TUNING:-raye} in
     *) die "TUNING must be raye or baseline" ;;
 esac
 patches=$(printf '%s\n' "$patches"; [ -z "$extra_patches" ] || printf '%s\n' "$extra_patches")
-extra_config="$extra_config $here/upstream/raye.config $here/upstream/$cpu_target.config"
+extra_config="$extra_config $here/upstream/drivers.config $here/upstream/raye.config $here/upstream/$cpu_target.config"
 case $cpu_target in
     v3) localversion=-r${rev}v3-$flavour ;;
     *) localversion=-r$rev-$flavour ;;

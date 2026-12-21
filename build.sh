@@ -262,6 +262,11 @@ if [ "${cpu_target:-generic}" = v3 ]; then
 else
     "$here/tools/x86-64-baseline-check" .config || die "the configuration needs a newer processor than x86-64 level 1"
 fi
+if [ -n "$upstream" ]; then
+    # shellcheck disable=SC2086
+    "$here/tools/new-options-check" .config "$base_config" "$here/upstream/drivers-off.list" "$fragment" $extra_config ||
+        die "new kernel options need a decision"
+fi
 if [ -n "$upstream" ] && [ "${PREPARE_ONLY:-0}" = 1 ]; then
     say "Prepared $work/$src/.config"
     exit 0

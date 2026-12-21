@@ -119,3 +119,32 @@ def test_prepare_defaults_to_v3_and_build_forwards_pgo_vars():
     assert 'CLANG_AUTOFDO_PROFILE=$CLANG_AUTOFDO_PROFILE' in build
     assert 'CLANG_PROPELLER_PROFILE_PREFIX=$CLANG_PROPELLER_PROFILE_PREFIX' in build
     assert 'grep -qx \'CONFIG_RAYE_X86_64_V3=y\' .config' in build
+
+
+def new_options(tmp_path, off_text):
+    (tmp_path / "base").write_text("CONFIG_OLD=m\n# CONFIG_KNOWN is not set\n")
+    (tmp_path / "off").write_text(off_text)
+    (tmp_path / "frag").write_text("CONFIG_WANTED=m\n")
+    (tmp_path / "config").write_text(
+        "CONFIG_OLD=m\n# CONFIG_KNOWN is not set\nCONFIG_WANTED=m\n# CONFIG_HID_NEW is not set\n")
+    return subprocess.run(
+        [str(UPSTREAM.parent / "tools/new-options-check"),
+         *(str(tmp_path / n) for n in ("config", "base", "off", "frag"))],
+        capture_output=True, text=True)
+
+
+def test_a_new_driver_left_off_stops_the_build(tmp_path):
+    result = new_options(tmp_path, "# HID_NEW in a comment does not count\n")
+    assert result.returncode == 1
+    assert result.stderr.split("\n")[1:] == ["HID_NEW", ""]
+
+
+def test_a_new_option_with_a_written_reason_passes(tmp_path):
+    assert new_options(tmp_path, "# why\nHID_NEW OTHER\n").returncode == 0
+
+
+def test_no_option_is_both_enabled_and_left_off():
+    enabled = set(re.findall(r"^CONFIG_(\w+)=", (UPSTREAM / "drivers.config").read_text(), re.M))
+    off = {n for l in (UPSTREAM / "drivers-off.list").read_text().splitlines()
+           for n in l.split("#")[0].split()}
+    assert enabled and off and not enabled & off

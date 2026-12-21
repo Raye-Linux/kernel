@@ -33,6 +33,10 @@ export BASE_CONFIG="$PWD/ubuntu.config"
 PREPARE_ONLY=1 CPU_TARGET=v3 TUNING=raye WORK="$PWD/work/v3" ./build.sh --upstream
 ```
 
+`upstream/drivers.config` turns on the drivers added since the Ubuntu
+configuration. A new option that is off stops the build until it is there
+or in `upstream/drivers-off.list` with a reason.
+
 Preparation verifies both input hashes and the upstream signer, applies
 the patch series with zero fuzz and checks the generated `.config`.
 For a signed package build, drop `PREPARE_ONLY` and set `KEYS` to the
