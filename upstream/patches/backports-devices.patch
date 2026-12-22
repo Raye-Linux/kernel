@@ -7,6 +7,7 @@ Subject: [PATCH] wifi: rtw88: add quirks to disable PCI ASPM and deep LPS for
 commit ab468ac0156f0b6acab8fc60d4e975199a5e071e upstream.
 
 Signed-off-by: Branislav Klocok <branislav.klocok@orava.sk>
+Acked-by: Ping-Ke Shih <pkshih@realtek.com>
 Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
 ---
  drivers/net/wireless/realtek/rtw88/pci.c | 10 ++++++++++
@@ -40,6 +41,7 @@ Subject: [PATCH] Bluetooth: btusb: Add USB ID 13d3:3556 for RTL8821CE
 
 commit 7adde1e5216e984480a7e29f00028951fd7f3dc1 upstream.
 
+[techoraye: the file is btusb_main.c in 7.3]
 Signed-off-by: Aritra Das <aritra.rohit2003@gmail.com>
 Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
 ---
@@ -67,6 +69,8 @@ Subject: [PATCH] Bluetooth: btusb: Add device ID for MediaTek MT7925
 
 commit cbfada3f0c5de233af6bff5a7dbbd05aaefca962 upstream.
 
+[techoraye: the file is btusb_main.c in 7.3]
+Reviewed-by: Paul Menzel <pmenzel@molgen.mpg.de>
 Signed-off-by: Samuel Alhovuori <samuel.alhovuori@pm.me>
 Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
 ---
@@ -243,6 +247,7 @@ Subject: [PATCH] media: ipu-bridge: Add upside-down quirk for Surface Pro 11
 commit b238116ccd4bb3dea52e306b7fca3d3f17995a98 upstream.
 
 Signed-off-by: Sergey Lebedev <lsa.uz@pm.me>
+Tested-by: German Pablo Lindo <germanpapulindez@gmail.com>
 Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
 ---
  drivers/media/pci/intel/ipu-bridge.c | 8 ++++++++
@@ -275,6 +280,7 @@ Subject: [PATCH] media: ipu-bridge: Add upside-down sensor DMI quirk for
 
 commit 1b1b77eb9c31331485c438df6594ca682201fba9 upstream.
 
+Reported-by: Mars-Wave <tmorolias@gmail.com>
 Signed-off-by: Felipe Calliari <calliarifelipe@gmail.com>
 Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
 ---
@@ -379,6 +385,7 @@ Subject: [PATCH] nvme-pci: add NO_FUA quirk for ADATA XPG GAMMIX S70 BLADE
 
 commit f4ae106069982da3e36293d8e627cb9a540034a0 upstream.
 
+Reviewed-by: Christoph Hellwig <hch@lst.de>
 Signed-off-by: Hugo Deco <hugodeco@sufficit.com.br>
 Signed-off-by: Keith Busch <kbusch@kernel.org>
 ---
@@ -448,6 +455,7 @@ commit 0a2aa9e35308577f38dda20e123592a6354b0eb8 upstream.
 
 Signed-off-by: Bean Huo <beanhuo@micron.com>
 Signed-off-by: Gaurav Sinha <gsinha@micron.com>
+Reviewed-by: Christoph Hellwig <hch@lst.de>
 Signed-off-by: Keith Busch <kbusch@kernel.org>
 ---
  drivers/nvme/host/core.c | 14 ++++++++++++--
@@ -543,6 +551,7 @@ Subject: [PATCH] nvme-pci: add NVME_QUIRK_DMAPOOL_ALIGN_512 for UMIS AM6B0
 commit ddd65481541673361b23ea7efd7981f2f2242cd0 upstream.
 
 Signed-off-by: Luke Macken <luke@phorex.org>
+Reviewed-by: Christoph Hellwig <hch@lst.de>
 Signed-off-by: Keith Busch <kbusch@kernel.org>
 ---
  drivers/nvme/host/pci.c | 2 ++
@@ -568,7 +577,9 @@ Subject: [PATCH] nvme-pci: add NVME_QUIRK_DMAPOOL_ALIGN_512 for Micron 2200
 
 commit 13af0fe8022a9cf906af214600e885f3bf9e9676 upstream.
 
+Suggested-by: Christoph Hellwig <hch@lst.de>
 Signed-off-by: Omar Alzand <omaribrahimfadel@gmail.com>
+Reviewed-by: Christoph Hellwig <hch@lst.de>
 Signed-off-by: Keith Busch <kbusch@kernel.org>
 ---
  drivers/nvme/host/pci.c | 2 ++

@@ -76,6 +76,7 @@ Subject: [PATCH] HID: Kysona: Add support for Kysona M600V2 variant
 commit b2d91f0bcf2e6bfc93f3ffe8023b6df7be65d3d2 upstream.
 
 Signed-off-by: Tjark Effenberger <mail@teffenberger.de>
+Tested-by: Iwan Schadrin <schadrin0108@gmail.com>
 Signed-off-by: Jiri Kosina <jkosina@suse.com>
 ---
  drivers/hid/hid-ids.h    | 1 +
@@ -114,6 +115,7 @@ Subject: [PATCH] HID: asus: add keyboard dock of the ASUS Transformer Book
 
 commit 428c3c7d838a5f55cca4bbd46119457549cad6d8 upstream.
 
+Reported-by: synonym <20000l@pm.me>
 Signed-off-by: Jiri Kosina <jkosina@suse.com>
 ---
  drivers/hid/hid-asus.c | 2 ++
@@ -208,6 +210,7 @@ commit e24456115c87b96401647029049d9487b62a0fe4 upstream.
 
 Signed-off-by: Helge Bahmann <hcb@chaoticmind.net>
 Signed-off-by: Basavaraj Natikar <Basavaraj.Natikar@amd.com>
+Reviewed-by: Mario Limonciello (AMD) <superm1@kernel.org>
 Signed-off-by: Jiri Kosina <jkosina@suse.com>
 ---
  drivers/hid/amd-sfh-hid/amd_sfh_pcie.c | 9 +++++++++
@@ -490,7 +493,9 @@ Subject: [PATCH] Input: atkbd - skip deactivate for all HONOR laptops
 
 commit 46d1dbf6e16810493da4b3ba67cb3b9c8e7d89ed upstream.
 
+Tested-by: Rey Sky <2649730335git@gmail.com> # XWC-P
 Signed-off-by: Cryolitia PukNgae <cryolitia.pukngae@linux.dev>
+Reviewed-by: Hans de Goede <johannes.goede@oss.qualcomm.com>
 Signed-off-by: Dmitry Torokhov <dmitry.torokhov@gmail.com>
 ---
  drivers/input/keyboard/atkbd.c | 16 ----------------

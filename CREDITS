@@ -1,0 +1,67 @@
+Who wrote what in the Raye kernel
+=================================
+
+The Raye kernel is Linux, by Linus Torvalds and the kernel developers
+(kernel.org), under GPL-2.0. This file names the people behind the patches in
+upstream/series. Each patch keeps its author, its Signed-off-by lines and its
+copyright notices; a line in the patch says what Raye changed.
+
+Masahito Suzuki (github.com/firelzrd)
+    bore.patch, poc-selector.patch, adios.patch
+    Raye moved one hunk of poc-selector to 7.3.10.
+
+Neal Cardwell, Jianfeng Wang and the BBR team at Google
+(github.com/google/bbr)
+    bbr3.patch. Raye moved one context line in tcp.c.
+
+IOhannes m zmoelnig, Vasily Levin, Stefan Diewald, Anton Novikov and the
+v4l2loopback authors (github.com/v4l2loopback/v4l2loopback)
+    v4l2loopback.patch. The Kconfig and Makefile lines are Raye's.
+
+Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora
+    steamdeck.patch. The Kconfig and Makefile lines are Raye's. Raye first
+    took these drivers from XanMod (Alexandre Frade).
+
+raye-desktop-defaults.patch
+    The code is Raye's, the choices are not. They came to Raye from:
+    - XanMod (Alexandre Frade): rq_affinity 2, mq-deadline write_expire 1 s
+      and no front merges.
+    - CachyOS: THP defrag defer+madvise.
+    - Sultan Alsawaf and Eric Naim, in CachyOS: no bus master check on AMD.
+
+Raye
+    0001 crash screen, 0002 evdev, 0009 EFI stub, raye-headers-config,
+    secure-boot-lockdown, module-signing-key, x86-64-v3.
+
+backports-*.patch: fixes from Linux 7.4, each with its upstream commit
+    Raye changed only what 7.3 needed; those patches say so.
+
+Aayush Kumar, Adolfo Morales Tena, ahmad baghereslami, Alen Tišljar,
+Alexander Selishchev, Alexey Subbota, Andrew Udvare, Andrey Starostin,
+Antheas Kapenekakis, Aritra Das, Arshdeep Singh, Avishek Sen, Bard Liao,
+Bean Huo, Benjamin J Pryor, Bharat Dev Burman, Binye Qi (weearc), Branislav
+Klocok, Bruno BOI, BurningHoryd, chris@kode54.net, Cian Ruane, Clark
+Wallace, Cryolitia PukNgae, Darren Chang, DemonPlayer, Denis Yakovlev,
+Dennis Nilsson, Dennis Rijsdijk, Derek J. Clark, Derin Eryilmaz, Devajith
+Jijush, Dimitri Wegner, Dirga Yuza, Dirk Su, Dustin Tacy, Ernst Persson,
+Felipe Calliari, Felipe Pesce, Fernando Rimoli, Giovanni Maria Mazzone,
+Gonçalo Miranda, Helge Bahmann, Hugo Deco, HyeongJun An, Ignacio Martín
+Arano, Ilya Pavlukhin, Imtiaz Chowdhury, Jaehoon Kim, JaeHoon Kim, James
+Barnette, James Fu, Jianjun Lang, Jiri Kosina, Josh Klecka, Jozef Riha,
+Jurica Vukadin, Justin Bacle, Justin Vargas, Kate Hsuan, Keane Mbae, Keith
+Harvey, Konstantin Nazarov, Krishna Chomal, Kuangyi Chiang, Liang Haowen,
+Lianqin Hu, Liu Eason, Lukasz Leczkowski, Luke Macken, Marco Giunta, Marco
+Scardovi, Markus Paltian, Matthew Schwartz, Mert Erdoğan, Michael Schwarz,
+Mikolaj Kucharski, Mohsen Tahmasebi, Moroz Tymofii, Muhammed Sariyildiz,
+Murat Bayraktar, Navon John Lukose, Nazmi Maizan, Nika Sommer, Nikolay
+Plastinin, Oleg Keri, Omar Alzand, Philip van der Matten, Pierre Pinon,
+Quentin Strydom, renpanpan, Rodnei Cilto, Roman Popov, Ruzal Daminov, Samuel
+Alhovuori, Samuel Leyva, sandrees2007-ctrl, Sandro Pischinger, Sergey
+Lebedev, Shahab Ghodsi, Shawn Rainey, Shuwen Bao, Stefan Binding, SungHwan
+Jung, Suryansh Singh, suso, Sven Jans, Tinoy Thomas, Tjark Effenberger,
+Vadym Shevchuk, Valery Teslenko, Viacheslav-Illia Detsyk, Viktor Sharha,
+Volodymyr Lurin, Walid Elonok, wangdicheng, William Alberto Jimenez Muñoz,
+yinguobing, Zhang Heng.
+
+The older 7.0 series in patches/ names its sources in each patch and in
+docs/cachyos-xanmod-v1.md.

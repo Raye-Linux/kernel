@@ -1,7 +1,8 @@
 platform: add Steam Deck drivers
 
 MFD core, EC sensors, extcon and LED drivers by Andrey Smirnov (Valve),
-from Valve's kernel tree.
+from Valve's kernel tree, sent on by Cristian Ciocaltea (Collabora).
+Raye wrote the Kconfig and Makefile lines.
 
 --- a/drivers/extcon/Kconfig
 +++ b/drivers/extcon/Kconfig

@@ -50,9 +50,10 @@ Test builds should use a separate signing identity enrolled only on test devices
 
 ## The Raye series (upstream/series)
 
-Every patch is Raye's or comes from its original author; none comes from
-another distribution (`tests/test_provenance.py` refuses one that names
-CachyOS, XanMod, Bazzite, Nobara or Clear Linux as its source).
+Every patch file is Raye's or its original author's; `CREDITS` names them
+all, also where a choice first came from CachyOS or XanMod.
+`tests/test_provenance.py` refuses a patch file that came through a
+distribution, and one that `CREDITS` does not name.
 
 | Patch | From | Turned off at run time with |
 |---|---|---|
@@ -60,7 +61,7 @@ CachyOS, XanMod, Bazzite, Nobara or Clear Linux as its source).
 | `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector); one topology.c hunk moved to 7.3.10 | `kernel.sched_poc_selector=0` |
 | `adios.patch` ADIOS 3.3.0r3, default on SSD/NVMe | Masahito Suzuki (firelzrd/adios), as published | `echo none > /sys/block/<dev>/queue/scheduler` |
 | `bbr3.patch` BBRv3, default congestion control | Google (github.com/google/bbr, bbr-v3-2026-09-16-01, 13 commits; one tcp.c context line moved) | `sysctl net.ipv4.tcp_congestion_control=cubic` |
-| `raye-desktop-defaults.patch` | Raye | each value is a sysctl, sysfs file or boot parameter (patch header) |
+| `raye-desktop-defaults.patch` | code Raye's, choices first seen in XanMod and CachyOS (`CREDITS`) | each value is a sysctl, sysfs file or boot parameter (patch header) |
 | `backports-*.patch` laptop fixes from Linux 7.4 | their authors on kernel.org; each header names the upstream commit | no |
 | `v4l2loopback.patch` 0.15.4 | the v4l2loopback authors; Kconfig/Makefile lines Raye's | module not loaded unless used |
 | `steamdeck.patch` | Andrey Smirnov (Valve), Valve's kernel tree; Kconfig/Makefile lines Raye's | modules bind only on a Steam Deck |

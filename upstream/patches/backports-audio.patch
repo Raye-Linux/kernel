@@ -626,6 +626,7 @@ Subject: [PATCH] ALSA: usb-audio: add sample-rate quirk for Yamaha 01V96i
 
 commit 6f4cbf5f913fc1c01de3776147ced4fb7680f29b upstream.
 
+Tested-by: Justin Bacle <justin.bacle@gmail.com>
 Signed-off-by: Justin Bacle <justin.bacle@gmail.com>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -952,6 +953,7 @@ Subject: [PATCH] ALSA: hda/realtek: Add GPIO2 low quirk for ASUS E5402WHA
 
 commit a83a0a662313f85411f6c01d5d117df924817a0c upstream.
 
+Tested-by: Johan den Hollander <johan.den.hollander@finalist.nl>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -1215,6 +1217,7 @@ Subject: [PATCH] ALSA: hda/realtek: Add mic-mute LED quirk for the HP 245 14
 commit 54f82c0614b10d70e0679e89aff622ed86598edb upstream.
 
 Signed-off-by: Keane Mbae <keanembae@gmail.com>
+Tested-by: Keane Mbae <keanembae@gmail.com>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
  sound/hda/codecs/realtek/alc269.c | 26 ++++++++++++++++++++++++++
@@ -1457,6 +1460,7 @@ Subject: [PATCH] ALSA: hda/realtek: enable AW88399 on Lenovo Legion R9000P
 
 commit 90b232581921badef35701d7168d887a0f3d43d4 upstream.
 
+[techoraye: 7.3 has aw88399_apply_legion_quirks in this table]
 Signed-off-by: Marco Giunta <marco_giunta@outlook.it>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -1795,6 +1799,7 @@ Subject: [PATCH] ASoC: amd: yc: Add DMI quirk for HP Laptop 14-em0xxx
 
 commit 9080b18ad561a495bf74926cbc52e23cae8887c0 upstream.
 
+Tested-by: Juan Benedict Tanoto <juan.tanoto12345@gmail.com>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
@@ -1981,6 +1986,7 @@ Subject: [PATCH] ALSA: hda/realtek: Fix DAC binding for Lenovo Legion Pro 7
 
 commit df6cc85923d96381a24f2a24ac2cb6ac92220a8e upstream.
 
+Tested-by: Roman Maidanovych via B4 Relay <devnull+devuarpd.gmail.com@kernel.org>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -2055,6 +2061,7 @@ Subject: [PATCH] ALSA: hda/realtek: Fix pop noise on ASUS PRIME B650M-K
 
 commit 81c4b0e3545805f18334273d1d0f72ac50f633ef upstream.
 
+Tested-by: Catalonia_State <alejandrolibre@disroot.org>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -2122,6 +2129,7 @@ Subject: [PATCH] ASoC: amd: yc: Add DMI quirk for Lenovo V15 AMN G6
 commit ac0113d24575f56678c1d39891fadba3002ddbdb upstream.
 
 Signed-off-by: Rodnei Cilto <rcilto1@lenovo.com>
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
  sound/soc/amd/yc/acp6x-mach.c | 14 ++++++++++++++
@@ -2648,6 +2656,7 @@ Subject: [PATCH] ALSA: hda/realtek: Add quirk for HP Pavilion 15-cw1xxx
 
 commit 26868f2e598b01d728473f1dbf4695627b8d02f5 upstream.
 
+Reported-by: jmoises <moises_gc97@hotmail.com>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -2698,6 +2707,7 @@ Subject: [PATCH] ALSA: hda/realtek: Add quirk for Lenovo Yoga Pro 7 14ASP9
 
 commit 8837de32d316e17f9e78df642457614eeb600956 upstream.
 
+Reported-by: Brett <brettwstevens69@gmail.com>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -2774,6 +2784,7 @@ Subject: [PATCH] ALSA: hda/realtek: Fix quiet speakers on HP 250 G6
 
 commit c7096486dc64d5226177f1f4f648ab2c0fa82d74 upstream.
 
+Tested-by: Shredrum <alex0plays007@gmail.com>
 Signed-off-by: Zhang Heng <zhangheng@kylinos.cn>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -2869,6 +2880,7 @@ Subject: [PATCH] ASoC: amd: yc: Add DMI quirk for GIGABYTE EAGLE 9MJ
 commit f32a26faf4ceee53f9fc37b479ca33341d0ca897 upstream.
 
 Signed-off-by: Adolfo Morales Tena <spidermanadolfo@gmail.com>
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
  sound/soc/amd/yc/acp6x-mach.c | 7 +++++++
@@ -2960,6 +2972,7 @@ Subject: [PATCH] ALSA: usb-audio: Add generic implicit feedback quirk for
 
 commit 84ea739fa99f55d774817c885fc9deb69355d5c6 upstream.
 
+Suggested-by: Takashi Iwai <tiwai@suse.de>
 Signed-off-by: James Barnette <calmasacow@gmail.com>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -3159,6 +3172,8 @@ Subject: [PATCH] ASoC: amd: acp: Add ACP70 ACPI flag override for LG gram
 
 commit f8c9e089ed5c8daf78ca92ff0229ea696a29bcbd upstream.
 
+Reported-by: Andy Pearson <stopthewar24@gmail.com>
+Tested-by: Andy Pearson <stopthewar24@gmail.com>
 Signed-off-by: JaeHoon Kim <jaehoon1744@dankook.ac.kr>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
@@ -3258,6 +3273,7 @@ Content-Transfer-Encoding: 8bit
 commit b4378764a58960a016a42506992eac86d4d4eaf9 upstream.
 
 Signed-off-by: Alen Tišljar <alen.tisljar@gmail.com>
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
  sound/soc/amd/yc/acp6x-mach.c | 7 +++++++
@@ -3506,6 +3522,7 @@ Subject: [PATCH] ASoC: amd: Add ACP ACPI flag override for MECHREVO WUJIE
 commit 8f1bba281f24198caac5a399ac1525aa43b884ae upstream.
 
 Signed-off-by: Binye Qi (weearc) <qby19981121@gmail.com>
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
  sound/soc/amd/acp-config.c | 6 ++++++
@@ -3630,6 +3647,8 @@ Content-Transfer-Encoding: 8bit
 commit 2a1196d87f692f953c44a54b9635b0c9f0fb1bd1 upstream.
 
 Signed-off-by: Bard Liao <yung-chuan.liao@linux.intel.com>
+Reviewed-by: Péter Ujfalusi <peter.ujfalusi@linux.intel.com>
+Reviewed-by: Pierre-Louis Bossart <pierre-louis.bossart@linux.dev>
 Signed-off-by: Mark Brown <broonie@kernel.org>
 ---
  sound/soc/intel/boards/sof_sdw.c | 10 ++++++++++
@@ -3770,6 +3789,7 @@ Subject: [PATCH] ASoC: aw88399: pass firmware name as argument
 
 commit fc49516fbffd0cbbf2afded6743f81342f2a0cfd upstream.
 
+Tested-by: Xia Yun'an <imitoy@imitoy.top>
 Signed-off-by: Marco Giunta <marco_giunta@outlook.it>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---
@@ -3864,6 +3884,7 @@ Subject: [PATCH] ALSA: hda: aw88399: use SSID-specific firmware name
 
 commit 3e3a0bdf6a645cd6e5461d22ab6607303975606a upstream.
 
+Tested-by: Xia Yun'an <imitoy@imitoy.top>
 Signed-off-by: Marco Giunta <marco_giunta@outlook.it>
 Signed-off-by: Takashi Iwai <tiwai@suse.de>
 ---

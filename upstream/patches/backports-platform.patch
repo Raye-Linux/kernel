@@ -42,6 +42,8 @@ Content-Transfer-Encoding: 8bit
 commit 995b085f0e287fcab7075d635580dcf436cc8bab upstream.
 
 Signed-off-by: Navon John Lukose <navonjohnlukose@gmail.com>
+Reviewed-by: Hans de Goede <johannes.goede@oss.qualcomm.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/lenovo/ideapad-laptop.c | 2 ++
@@ -72,6 +74,7 @@ Content-Transfer-Encoding: 8bit
 commit aa5e0d0fa3cce4e5e54e51b68676ce659a6fd156 upstream.
 
 Signed-off-by: Tinoy Thomas <yo@t69.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-nb-wmi.c | 13 +++++++++++++
@@ -120,6 +123,7 @@ Content-Transfer-Encoding: 8bit
 commit f03ec815842c4593f0d743ae21b11bb399137668 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 14 ++++++++++++++
@@ -161,6 +165,7 @@ Content-Transfer-Encoding: 8bit
 commit 93f8ae8a26ba5c9bb43c207384db36756c7f357f upstream.
 
 Signed-off-by: Mohsen Tahmasebi <moh53n@moh53n.net>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/acer-wmi.c | 26 +++++++++++++-------------
@@ -242,6 +247,7 @@ Content-Transfer-Encoding: 8bit
 commit 4bee415640e9fcb4fb0655a7ba3ea96eff424ac9 upstream.
 
 Signed-off-by: Mohsen Tahmasebi <moh53n@moh53n.net>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/acer-wmi.c | 27 +++++++++++++++++----------
@@ -342,6 +348,7 @@ Content-Transfer-Encoding: 8bit
 commit 885b55bcd2336c578821b0788aac95c4679d68e3 upstream.
 
 Signed-off-by: Ruzal Daminov <daminovruzal7@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/huawei-wmi.c | 1 +
@@ -371,6 +378,7 @@ Content-Transfer-Encoding: 8bit
 commit 84192e252ebeffa973bb6900c60500bd88adf3fe upstream.
 
 Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -403,6 +411,7 @@ Content-Transfer-Encoding: 8bit
 commit 73acb8e40710f5b9e06b5d221e6208b279eab5fe upstream.
 
 Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -433,7 +442,9 @@ Content-Transfer-Encoding: 8bit
 
 commit cde132040fcbcad19f7b6a1988873513f5679eeb upstream.
 
+Tested-by: Jan Ziobro <ziobrojan79@gmail.com>
 Signed-off-by: Krishna Chomal <krishna.chomal108@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -466,6 +477,7 @@ Content-Transfer-Encoding: 8bit
 commit 4981fb7fe9eb1af526236384e8e0505d8c18928e upstream.
 
 Signed-off-by: Murat Bayraktar <bob65536@proton.me>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/amd/pmc/pmc-quirks.c | 9 +++++++++
@@ -503,6 +515,7 @@ Content-Transfer-Encoding: 8bit
 commit f7e9ca1f7e1a0ff2d6d8a0b20d52c9383cd0829d upstream.
 
 Signed-off-by: Walid Elonok <walidelonk@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -535,6 +548,7 @@ Content-Transfer-Encoding: 8bit
 commit 93f2e0df286698612b1a629589394b29b03fa45d upstream.
 
 Signed-off-by: BurningHoryd <sjunhyuk1@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -566,6 +580,7 @@ Content-Transfer-Encoding: 8bit
 commit d7fc7bb66283476ceab2c8e39b03f66842f7d230 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 32 +++++++++++++++++++++++++++++
@@ -625,6 +640,8 @@ Content-Transfer-Encoding: 8bit
 commit 9319f8ff83941d63658d230b3f02138764fceadc upstream.
 
 Signed-off-by: Justin Vargas <justinyvar@gmail.com>
+Tested-by: Justin Vargas <justinyvar@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/acer-wmi.c | 17 +++++++++++++++++
@@ -676,6 +693,8 @@ Content-Transfer-Encoding: 8bit
 commit 493f34eacd779e6551e5405440008ea5488c22b0 upstream.
 
 Signed-off-by: Antheas Kapenekakis <lkml@antheas.dev>
+Reviewed-by: Derek J. Clark <derekjohn.clark@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/oxpec.c | 7 +++++++
@@ -710,6 +729,7 @@ Content-Transfer-Encoding: 8bit
 commit 955d32f51373828a6034a6d76eaef1857ff331d1 upstream.
 
 Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -742,6 +762,7 @@ Content-Transfer-Encoding: 8bit
 commit df1e0e62030849c5929d0e0cc13f21864fbeefd4 upstream.
 
 Signed-off-by: Nikolay Plastinin <plaztininikolai@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-nb-wmi.c | 10 ++++++++++
@@ -780,6 +801,9 @@ Content-Transfer-Encoding: 8bit
 commit 91fd0e5a4efbcbbe37f0831a5ad32d6b029dfeb4 upstream.
 
 Signed-off-by: Bruno BOI <bruno.boi@bobtopus.eu>
+Reviewed-by: Mario Limonciello (AMD) <superm1@kernel.org>
+Reviewed-by: Mark Pearson <mpearson-lenovo@squebb.ca>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/amd/pmc/pmc-quirks.c | 9 +++++++++
@@ -817,6 +841,8 @@ Content-Transfer-Encoding: 8bit
 commit dea72765985fc49519dcfcfe6a81e291e7242da1 upstream.
 
 Signed-off-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+Reviewed-by: Mario Limonciello (AMD) <superm1@kernel.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/amd/pmc/pmc-quirks.c | 8 ++++++++
@@ -851,7 +877,9 @@ Content-Transfer-Encoding: 8bit
 
 commit 2cd10a35f3f09c49698956d32c6374fbdc03245d upstream.
 
+Suggested-by: Krishna Chomal <krishna.chomal108@gmail.com>
 Signed-off-by: Shuwen Bao <baoshuwen2013@outlook.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 4 ++++
@@ -883,6 +911,7 @@ Content-Transfer-Encoding: 8bit
 commit 42ae226dee4e506bec95f497421b3235a66a4341 upstream.
 
 Signed-off-by: Mert Erdoğan <mrterdo75@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 1 +
@@ -910,7 +939,9 @@ Content-Transfer-Encoding: 8bit
 
 commit ae4710d689c86029f6bea51fc444616c266190ce upstream.
 
+Tested-by: Ege Kundakçıoğlu <egekun67@gmail.com>
 Signed-off-by: Mert Erdoğan <mrterdo75@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 3 ++-
@@ -942,6 +973,7 @@ Content-Transfer-Encoding: 8bit
 commit 68f1b80d34d3a3d47d4de704485c071a6c29d023 upstream.
 
 Signed-off-by: Alexey Subbota <subbota-job@yandex.ru>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/msi-ec.c | 1 +
@@ -970,6 +1002,7 @@ Content-Transfer-Encoding: 8bit
 commit 148794d9f0d29e25283978302c41533b81b20b8c upstream.
 
 Signed-off-by: Derek J. Clark <derekjohn.clark@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 26 ++++++++++++++++++++++++++
@@ -1024,6 +1057,7 @@ Content-Transfer-Encoding: 8bit
 commit d92df6048d22799d04c98616cc42f0601c0edcab upstream.
 
 Signed-off-by: Dennis Nilsson <kontakt@dennisnilsson.se>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/acer-wmi.c | 9 +++++++--
@@ -1060,6 +1094,7 @@ Content-Transfer-Encoding: 8bit
 commit 164de1f81266bcac60ccc1580b02241447047621 upstream.
 
 Signed-off-by: Dennis Nilsson <kontakt@dennisnilsson.se>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/acer-wmi.c | 9 +++++++++
@@ -1096,6 +1131,7 @@ Content-Transfer-Encoding: 8bit
 commit 1d1efe639126366408c36adb72e063559bda9daa upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 13 +++++++++++++
@@ -1137,6 +1173,7 @@ Content-Transfer-Encoding: 8bit
 commit 43e909d10d5d5704efcd51d2b5c4659655efe8ab upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
@@ -1196,6 +1233,7 @@ Content-Transfer-Encoding: 8bit
 commit 8b2403c1a187fdf7170467822ac5d1deb8499ffa upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 33 +++++++++++++++++++++++++++++
@@ -1257,6 +1295,7 @@ Content-Transfer-Encoding: 8bit
 commit 38146854b074a5f3f9b2bec6f6381f0c10b59840 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 33 +++++++++++++++++++++++++++++
@@ -1318,6 +1357,7 @@ Content-Transfer-Encoding: 8bit
 commit a2cc819aac6877258a8222ae40a3b349d844e2a9 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
@@ -1376,6 +1416,7 @@ Content-Transfer-Encoding: 8bit
 commit eb588e8506d0a8736d9176cccdf6b42af3a12c99 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 13 +++++++++++++
@@ -1417,6 +1458,7 @@ Content-Transfer-Encoding: 8bit
 commit 61be8edd585af9390b3f967ac0d3e07b7dbbbfe1 upstream.
 
 Signed-off-by: Marco Scardovi <scardracs@disroot.org>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/asus-armoury.h | 31 +++++++++++++++++++++++++++++
@@ -1475,7 +1517,9 @@ Content-Transfer-Encoding: 8bit
 
 commit 6241e07ab561fa017b0eb63f785b98aefcfb2477 upstream.
 
+[techoraye: context adjusted for 7.3]
 Signed-off-by: Suryansh Singh <technosfan14@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
 ---
  drivers/platform/x86/hp/hp-wmi.c | 2 +-
