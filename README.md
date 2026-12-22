@@ -50,6 +50,16 @@ repository.
     ./fetch-sources.sh 7.0.0-42.42     # a few small files from the kernel source
     python3 -m pytest tests/
 
+## Packages and help
+
+Packages: `linux-raye`, the kernel images it installs, and the NVIDIA and Broadcom modules built for them.
+Every published file is also in [package-files](https://github.com/Raye-Linux/package-files/releases).
+
+- Where everything is: [the map of Raye's repositories](https://github.com/Raye-Linux)
+- Send a change: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Ask a question: `#development` on [Discord](https://discord.gg/rayelinux)
+- Report a bug: [an issue here](https://github.com/Raye-Linux/kernel/issues)
+
 ## License
 
 GPL-2.0, like Linux (`LICENSE`).
