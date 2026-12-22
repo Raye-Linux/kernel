@@ -152,6 +152,7 @@ Description: $desc for the Raye kernel $rel
  enrolled.${limit:+
 $limit}
 CTL
+"$here/../tools/deb-papers" "$root" "$work/s/usr/share/doc/$spkg/copyright"
 for s in postinst postrm; do
     printf '#!/bin/sh\nset -e\nif [ -d /lib/modules/%s ]; then depmod -a %s || true; fi\n' "$rel" "$rel" > "$root/DEBIAN/$s"
     chmod 755 "$root/DEBIAN/$s"

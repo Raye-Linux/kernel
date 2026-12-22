@@ -27,6 +27,7 @@ rev=${NV_REV:-1}
 jobs=${JOBS:-$(nproc)}
 work=${WORK:-$(mktemp -d)}
 
+here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "build-nvidia-modules.sh: $*" >&2; exit 1; }
 say() { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 
@@ -97,6 +98,7 @@ Description: NVIDIA $upstream kernel modules for the Raye kernel $rel
  signed with the Raye module key, so they load with Secure Boot on and
  no key of the computer's own has to be enrolled.
 CTL
+"$here/../tools/deb-papers" "$root" "$work/s/usr/share/doc/$pkg/copyright"
 for s in postinst postrm; do
     printf '#!/bin/sh\nset -e\nif [ -d /lib/modules/%s ]; then depmod -a %s || true; fi\n' "$rel" "$rel" > "$root/DEBIAN/$s"
     chmod 755 "$root/DEBIAN/$s"

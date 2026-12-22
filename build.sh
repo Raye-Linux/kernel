@@ -272,6 +272,7 @@ if [ -n "$upstream" ] && [ "${PREPARE_ONLY:-0}" = 1 ]; then
     exit 0
 fi
 
+"$here/tools/deb-papers" --commit >/dev/null || die "the packages could not name their source"
 say "Building (this takes a while)"
 rm -f "$work"/linux-image-*-"$flavour"_*.deb "$work"/linux-image-*-"$flavour"-dbg_*.deb \
       "$work"/linux-headers-*-"$flavour"_*.deb
@@ -333,6 +334,7 @@ for deb in linux-image-*-"$flavour"_*.deb; do
         sbverify --cert "$keys/raye-boot.pem" "$k" >/dev/null 2>&1 ||
             die "$k does not verify with raye-boot.pem"
     done
+    "$here/tools/deb-papers" pkg
     # what changed above (signatures, compression) must show in the package
     (cd pkg && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' |
         sort -z | xargs -0 md5sum) > pkg/DEBIAN/md5sums
@@ -355,7 +357,13 @@ for deb in linux-image-*-"$flavour"_*.deb; do
         dpkg-deb -b pkg "$out/$deb" >/dev/null
     fi
 done
-cp linux-headers-*-"$flavour"_*.deb "$out/" 2>/dev/null || true
+for deb in linux-headers-*-"$flavour"_*.deb; do
+    [ -e "$deb" ] || continue
+    rm -rf pkg
+    dpkg-deb -R "$deb" pkg
+    "$here/tools/deb-papers" pkg
+    dpkg-deb --root-owner-group -b pkg "$out/$deb" >/dev/null
+done
 rm -rf pkg
 say "Done:"
 ls -l "$out"

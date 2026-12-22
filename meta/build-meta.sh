@@ -69,6 +69,7 @@ meta() {
             echo " the kernel do not cover it. A USB Wi-Fi adapter or a cable avoids it." ;;
         esac
     } > "$root/DEBIAN/control"
+    "$here/../tools/deb-papers" "$root" "$here/copyright"
     printf 'Raye Linux metapackage. See /usr/share/doc/linux-raye.\n' > "$root/usr/share/doc/$p/README"
     # One package owns the GRUB setting even with several images installed.
     if [ "$p" = linux-image-raye ]; then

@@ -1,0 +1,25 @@
+#!/bin/sh
+# The papers of a package built here: its licence, and the commit of this
+# repository in a Raye-Commit field.
+#
+#   deb-papers <package root> [<copyright file>]
+#   deb-papers --commit     print the commit, or fail
+#
+# RAYE_COMMIT names the commit where the build has no git.
+set -eu
+die() { echo "deb-papers: $*" >&2; exit 1; }
+here=$(cd "$(dirname "$0")/.." && pwd)
+commit=${RAYE_COMMIT-$(git -C "$here" describe --always --dirty --abbrev=40 --exclude='*' 2>/dev/null || true)}
+printf '%s\n' "$commit" | grep -qxE '[0-9a-f]{40}(-dirty)?' ||
+    die "the commit of the kernel repository is not known: set RAYE_COMMIT"
+if [ "${1:-}" = --commit ]; then echo "$commit"; exit 0; fi
+
+root=${1:?"usage: deb-papers <package root> [<copyright file>]"}
+name=$(sed -n 's/^Package: //p' "$root/DEBIAN/control")
+[ -n "$name" ] || die "$root has no package name"
+if [ -n "${2:-}" ]; then
+    [ -f "$2" ] && [ ! -L "$2" ] || die "no licence file $2"
+    install -D -m 644 "$2" "$root/usr/share/doc/$name/copyright"
+fi
+[ -s "$root/usr/share/doc/$name/copyright" ] || die "$name has no licence file"
+sed -i "/^Raye-Commit: /d; s/^Description:/Raye-Commit: $commit\n&/" "$root/DEBIAN/control"

@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Raye kernel packaging
+Source: https://github.com/Raye-Linux/kernel
+
+Files: *
+Copyright: 2026 Raye Linux
+License: GPL-2.0-only
+Comment: This package only names the packages it depends on. Each of those
+ carries its own licence.
+
+License: GPL-2.0-only
+ This program is free software; you can redistribute it and/or modify it
+ under the terms of the GNU General Public License version 2 as published
+ by the Free Software Foundation.
+ .
+ On Raye the full text is in /usr/share/common-licenses/GPL-2.
