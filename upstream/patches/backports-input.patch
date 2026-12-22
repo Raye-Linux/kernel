@@ -528,3 +528,643 @@ index be818e5f1a87..266bc4157df2 100644
  		},
  		.callback = atkbd_deactivate_fixup,
  	},
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jonah Dybas <jonah.w.dybas@protonmail.com>
+Date: Fri, 30 Oct 2026 11:20:49 -0400
+Subject: [PATCH] HID: asus: add support for the GL553VW keyboard
+
+commit b557e8385f0a7eb2d7a2e7b35cfbca8d5c95a987 upstream.
+
+Signed-off-by: Jonah Dybas <jonah.w.dybas@protonmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-asus.c | 3 +++
+ drivers/hid/hid-ids.h  | 1 +
+ 2 files changed, 4 insertions(+)
+
+diff --git a/drivers/hid/hid-asus.c b/drivers/hid/hid-asus.c
+index dc2f4402f0a8..afa30be96c01 100644
+--- a/drivers/hid/hid-asus.c
++++ b/drivers/hid/hid-asus.c
+@@ -1710,6 +1710,9 @@ static const struct hid_device_id asus_devices[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK,
+ 		USB_DEVICE_ID_ASUSTEK_FX503VD_KEYBOARD),
+ 	  QUIRK_USE_KBD_BACKLIGHT },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK,
++		USB_DEVICE_ID_ASUSTEK_GL553VW_KEYBOARD),
++	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ASUSTEK,
+ 	    USB_DEVICE_ID_ASUSTEK_ROG_NKEY_KEYBOARD),
+ 	  QUIRK_USE_KBD_BACKLIGHT | QUIRK_ROG_NKEY_KEYBOARD },
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index b7293d971443..914a3ef3c820 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -234,6 +234,7 @@
+ #define USB_DEVICE_ID_ASUSTEK_ROG_NKEY_ALLY_X		0x1b4c
+ #define USB_DEVICE_ID_ASUSTEK_ROG_CLAYMORE_II_KEYBOARD	0x196b
+ #define USB_DEVICE_ID_ASUSTEK_FX503VD_KEYBOARD	0x1869
++#define USB_DEVICE_ID_ASUSTEK_GL553VW_KEYBOARD	0x8176
+ #define USB_DEVICE_ID_ASUSTEK_XGM_2022	0x1970
+ #define USB_DEVICE_ID_ASUSTEK_XGM_2023	0x1a9a
+ #define USB_DEVICE_ID_ASUSTEK_MD301_DONGLE	0x1cd3
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Liang Haowen <nbg2974@gmail.com>
+Date: Sun, 1 Nov 2026 20:45:00 +0800
+Subject: [PATCH] HID: add ALWAYS_POLL quirk for YJX-CHIP EWEADN a8a4 units
+
+commit 20442bb20652dffe39b38042de9291f84a592ae6 upstream.
+
+Signed-off-by: Liang Haowen <nbg2974@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 1 +
+ drivers/hid/hid-quirks.c | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 914a3ef3c820..3bd7b19d746b 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -1645,6 +1645,7 @@
+ 
+ #define USB_VENDOR_ID_YJXCHIP		0xa8a5
+ #define USB_DEVICE_ID_YJXCHIP_MOUSE	0x2255
++#define USB_VENDOR_ID_YJXCHIP2		0xa8a4
+ 
+ #define USB_VENDOR_ID_ZEROPLUS		0x0c12
+ 
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index dbc40bb9c3ad..aa8a68b71d94 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -228,6 +228,8 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_XIN_MO, USB_DEVICE_ID_XIN_MO_DUAL_ARCADE), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_YJXCHIP, USB_DEVICE_ID_YJXCHIP_MOUSE),
+ 		HID_QUIRK_ALWAYS_POLL },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_YJXCHIP2, USB_DEVICE_ID_YJXCHIP_MOUSE),
++		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH, USB_DEVICE_ID_LOGITECH_GROUP_AUDIO), HID_QUIRK_NOGET },
+ 
+ 	{ 0 }
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sander Ventrup <sander.ventrup@gmail.com>
+Date: Mon, 30 Nov 2026 08:36:13 +0100
+Subject: [PATCH] HID: quirks: Add HID_QUIRK_MULTI_INPUT for UXV Technologies
+ SROC X1
+
+commit 440a9e5628e21fa1a30547c963458c400e915c7e upstream.
+
+Signed-off-by: Sander Ventrup <svp@uxvtechnologies.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 3 +++
+ drivers/hid/hid-quirks.c | 1 +
+ 2 files changed, 4 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 3bd7b19d746b..91a999dfece4 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -1563,6 +1563,9 @@
+ #define USB_DEVICE_ID_UNITEC_USB_TOUCH_0709	0x0709
+ #define USB_DEVICE_ID_UNITEC_USB_TOUCH_0A19	0x0a19
+ 
++#define USB_VENDOR_ID_UXVTECHNOLOGIES	0x372c
++#define USB_DEVICE_ID_UXVTECHNOLOGIES_SROC_X1	0x0113
++
+ #define USB_VENDOR_ID_VELLEMAN		0x10cf
+ #define USB_DEVICE_ID_VELLEMAN_K8055_FIRST	0x5500
+ #define USB_DEVICE_ID_VELLEMAN_K8055_LAST	0x5503
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index aa8a68b71d94..b4ff1e3c6ac9 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -219,6 +219,7 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_UCLOGIC, USB_DEVICE_ID_UCLOGIC_TABLET_KNA5), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_UCLOGIC, USB_DEVICE_ID_UCLOGIC_TABLET_TWA60), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_UGTIZER, USB_DEVICE_ID_UGTIZER_TABLET_WP5540), HID_QUIRK_MULTI_INPUT },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_UXVTECHNOLOGIES, USB_DEVICE_ID_UXVTECHNOLOGIES_SROC_X1), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_VRS, USB_DEVICE_ID_VRS_R295), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_WALTOP, USB_DEVICE_ID_WALTOP_MEDIA_TABLET_10_6_INCH), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_WALTOP, USB_DEVICE_ID_WALTOP_MEDIA_TABLET_14_1_INCH), HID_QUIRK_MULTI_INPUT },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stijn Cleynhens <stijncleynhens@gmail.com>
+Date: Thu, 26 Nov 2026 21:08:02 +0100
+Subject: [PATCH] HID: quirks: add ALWAYS_POLL quirk for Ajazz AK820 Pro 2.4G
+ dongle
+
+commit b8d126a64d8e5f5f3b81ac3f5d89fb69d8954df7 upstream.
+
+Signed-off-by: Stijn Cleynhens <stijncleynhens@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 1 +
+ drivers/hid/hid-quirks.c | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 91a999dfece4..68a93c46b658 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -787,6 +787,7 @@
+ #define USB_DEVICE_ID_JESS_YUREX	0x1010
+ #define USB_DEVICE_ID_ASUS_MD_5112	0x5112
+ #define USB_DEVICE_ID_REDRAGON_ASURA	0x760b
++#define USB_DEVICE_ID_AJAZZ_AK820_PRO_DONGLE 0xfdfd
+ #define USB_DEVICE_ID_AULA_MINI_60_HE_PRO 0xfefe
+ 
+ #define USB_VENDOR_ID_JESS2		0x0f30
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index b4ff1e3c6ac9..4dfe14d78d63 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -115,6 +115,8 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_HP, USB_PRODUCT_ID_HP_PIXART_OEM_USB_OPTICAL_MOUSE_1f4a), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_IDEACOM, USB_DEVICE_ID_IDEACOM_IDC6680), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_INNOMEDIA, USB_DEVICE_ID_INNEX_GENESIS_ATARI), HID_QUIRK_MULTI_INPUT },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_JESS, USB_DEVICE_ID_AJAZZ_AK820_PRO_DONGLE),
++		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_JESS, USB_DEVICE_ID_AULA_MINI_60_HE_PRO),
+ 		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_KEYCHRON, USB_DEVICE_ID_KEYCHRON_LINK),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MareDevi <me@maredevi.moe>
+Date: Tue, 8 Dec 2026 23:17:26 +0800
+Subject: [PATCH] HID: quirks: add ALWAYS_POLL quirk for Beiying 8K Wireless
+ Receiver
+
+commit d4c99a5f8958c862eee324fa77a9e0e01cbd1cf0 upstream.
+
+Signed-off-by: MareDevi <me@maredevi.moe>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 3 +++
+ drivers/hid/hid-quirks.c | 2 ++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 68a93c46b658..6854672bfa62 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -270,6 +270,9 @@
+ #define USB_VENDOR_ID_BEITONG		0x20dd
+ #define USB_DEVICE_ID_BEITONG_KP20D	0x5159
+ 
++#define USB_VENDOR_ID_BEIYING		0x372e
++#define USB_DEVICE_ID_BEIYING_8K_RECEIVER	0x106c
++
+ #define USB_VENDOR_ID_BELKIN		0x050d
+ #define USB_DEVICE_ID_FLIP_KVM		0x3201
+ 
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index 4dfe14d78d63..c04ebccdb4fe 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -47,6 +47,8 @@ static const struct hid_device_id hid_quirks[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ATEN, USB_DEVICE_ID_ATEN_CS692), HID_QUIRK_NOGET },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_ATEN, USB_DEVICE_ID_ATEN_UC100KM), HID_QUIRK_NOGET },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_BEITONG, USB_DEVICE_ID_BEITONG_KP20D), HID_QUIRK_ALWAYS_POLL },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_BEIYING, USB_DEVICE_ID_BEIYING_8K_RECEIVER),
++		HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_CHICONY, USB_DEVICE_ID_CHICONY_MULTI_TOUCH), HID_QUIRK_MULTI_INPUT },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_CHICONY, USB_DEVICE_ID_CHICONY_PIXART_USB_OPTICAL_MOUSE), HID_QUIRK_ALWAYS_POLL },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_CHICONY, USB_DEVICE_ID_CHICONY_PIXART_USB_OPTICAL_MOUSE2), HID_QUIRK_ALWAYS_POLL },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lin Tzu Yang <rongh7426@gmail.com>
+Date: Mon, 30 Nov 2026 14:22:40 +0800
+Subject: [PATCH] HID: multitouch: Add report ID mismatch quirk for Hotlotus
+ touchscreen
+
+commit 898bdf6496773c14e251cbf2fbaadc89ac2d5029 upstream.
+
+Signed-off-by: Lin Tzu Yang <rongh7426@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h        |  3 +++
+ drivers/hid/hid-multitouch.c | 22 ++++++++++++++++++++--
+ 2 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 6854672bfa62..42d96d030d56 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -699,6 +699,9 @@
+ #define USB_VENDOR_ID_HORI			0x0f0d
+ #define USB_DEVICE_ID_HORI_WIRELESS_SWITCH_PAD	0x00f6
+ 
++#define USB_VENDOR_ID_HOTLOTUS		0x0712
++#define USB_DEVICE_ID_HOTLOTUS_TOUCHSCREEN	0x0010
++
+ #define USB_VENDOR_ID_HP		0x03f0
+ #define USB_PRODUCT_ID_HP_HYPERX_QUADCAST_2			0x07b4
+ #define USB_PRODUCT_ID_HP_ELITE_PRESENTER_MOUSE_464A		0x464a
+diff --git a/drivers/hid/hid-multitouch.c b/drivers/hid/hid-multitouch.c
+index 94e83fce90dc..e33cde810582 100644
+--- a/drivers/hid/hid-multitouch.c
++++ b/drivers/hid/hid-multitouch.c
+@@ -216,6 +216,7 @@ static void mt_post_parse(struct mt_device *td, struct mt_application *app);
+ #define MT_CLS_WIN_8_NO_STICKY_FINGERS		0x0017
+ #define MT_CLS_WIN_8_FORCE_MULTI_INPUT_NSMU	0x0018
+ #define MT_CLS_WIN_8_KEEP_LATENCY_ON_CLOSE	0x0019
++#define MT_CLS_WIN_8_IGNORE_FEATURE_ID_MISMATCH	0x001a
+ 
+ /* vendor specific classes */
+ #define MT_CLS_3M				0x0101
+@@ -347,6 +348,15 @@ static const struct mt_class mt_classes[] = {
+ 			MT_QUIRK_WIN8_PTP_BUTTONS |
+ 			MT_QUIRK_KEEP_LATENCY_ON_CLOSE,
+ 		.export_all_inputs = true },
++	{ .name = MT_CLS_WIN_8_IGNORE_FEATURE_ID_MISMATCH,
++		.quirks = MT_QUIRK_ALWAYS_VALID |
++			MT_QUIRK_IGNORE_DUPLICATES |
++			MT_QUIRK_HOVERING |
++			MT_QUIRK_CONTACT_CNT_ACCURATE |
++			MT_QUIRK_STICKY_FINGERS |
++			MT_QUIRK_WIN8_PTP_BUTTONS |
++			MT_QUIRK_IGNORE_FEATURE_ID_MISMATCH,
++		.export_all_inputs = true },
+ 
+ 	/*
+ 	 * vendor specific classes
+@@ -895,7 +905,8 @@ static int mt_touch_input_mapping(struct hid_device *hdev, struct hid_input *hi,
+ 			     cls->name == MT_CLS_WIN_8_FORCE_MULTI_INPUT ||
+ 			     cls->name == MT_CLS_WIN_8_FORCE_MULTI_INPUT_NSMU ||
+ 			     cls->name == MT_CLS_WIN_8_DISABLE_WAKEUP ||
+-			     cls->name == MT_CLS_WIN_8_KEEP_LATENCY_ON_CLOSE) &&
++			     cls->name == MT_CLS_WIN_8_KEEP_LATENCY_ON_CLOSE ||
++			     cls->name == MT_CLS_WIN_8_IGNORE_FEATURE_ID_MISMATCH) &&
+ 				(field->application == HID_DG_TOUCHPAD ||
+ 				 field->application == HID_DG_TOUCHSCREEN))
+ 				app->quirks |= MT_QUIRK_CONFIDENCE;
+@@ -1957,7 +1968,8 @@ static int mt_input_configured(struct hid_device *hdev, struct hid_input *hi)
+ 
+ 	if (td->is_haptic_touchpad && (td->mtclass.name == MT_CLS_WIN_8 ||
+ 	    td->mtclass.name == MT_CLS_WIN_8_FORCE_MULTI_INPUT ||
+-	    td->mtclass.name == MT_CLS_WIN_8_KEEP_LATENCY_ON_CLOSE)) {
++	    td->mtclass.name == MT_CLS_WIN_8_KEEP_LATENCY_ON_CLOSE ||
++	    td->mtclass.name == MT_CLS_WIN_8_IGNORE_FEATURE_ID_MISMATCH)) {
+ 		if (hid_haptic_input_configured(hdev, td->haptic, hi) == 0)
+ 			td->is_haptic_touchpad = false;
+ 	} else {
+@@ -2496,6 +2508,12 @@ static const struct hid_device_id mt_devices[] = {
+ 		HID_DEVICE(BUS_I2C, HID_GROUP_MULTITOUCH_WIN_8,
+ 			0x35cc, 0x0104) },
+ 
++	/* Hotlotus touchscreen */
++	{ .driver_data = MT_CLS_WIN_8_IGNORE_FEATURE_ID_MISMATCH,
++		HID_DEVICE(BUS_USB, HID_GROUP_MULTITOUCH_WIN_8,
++			USB_VENDOR_ID_HOTLOTUS,
++			USB_DEVICE_ID_HOTLOTUS_TOUCHSCREEN) },
++
+ 	/* Ilitek dual touch panel */
+ 	{  .driver_data = MT_CLS_NSMU,
+ 		MT_USB_DEVICE(USB_VENDOR_ID_ILITEK,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gururaj Naik <gururajnaik166@gmail.com>
+Date: Sat, 12 Dec 2026 13:01:09 +0530
+Subject: [PATCH] HID: amd_sfh: Add DMI quirk for Dell Inspiron 7405 2-in-1
+
+commit 1507a6a71d98d0148b174379574c6abc1091fa85 upstream.
+
+Signed-off-by: Gururaj Naik <gururajnaik166@gmail.com>
+Acked-by: Basavaraj Natikar <Basavaraj.Natikar@amd.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/amd-sfh-hid/amd_sfh_pcie.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+index ac24811ca3aa..08177bd3f7ae 100644
+--- a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
++++ b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+@@ -322,6 +322,13 @@ static const struct dmi_system_id dmi_sfh_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "VivoBook_ASUSLaptop TP420UA_TM420UA"),
+ 		},
+ 	},
++	{
++		.callback = mp2_disable_intr,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Dell Inc."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Inspiron 7405 2n1"),
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jose=20Villase=C3=B1or=20Montfort?= <pepemontfort@gmail.com>
+Date: Wed, 16 Dec 2026 13:02:11 +0100
+Subject: [PATCH] HID: magicmouse: avoid NULL deref in raw_event without an
+ input device
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 9843ef699fc675e79a469bef1298a6bd8bb437ae upstream.
+
+Suggested-by: Alec Hall <signshop.alec@gmail.com>
+Signed-off-by: Jose Villaseñor Montfort <pepemontfort@gmail.com>
+Reviewed-by: Alec Hall <signshop.alec@gmail.com>
+Tested-by: Alec Hall <signshop.alec@gmail.com>
+Signed-off-by: Ignacio Gallegos Sánchez <igallaecus@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-magicmouse.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
+index 0448cb2d0711..5073458d695c 100644
+--- a/drivers/hid/hid-magicmouse.c
++++ b/drivers/hid/hid-magicmouse.c
+@@ -390,6 +390,14 @@ static int __magicmouse_raw_event(struct hid_device *hdev,
+ 	struct input_dev *input = msc->input;
+ 	int x = 0, y = 0, ii, clicks = 0, npoints;
+ 
++	/*
++	 * This driver also binds interfaces that hid-input does not create an
++	 * input device for, so msc->input can legitimately be NULL here. Leave
++	 * their reports to the generic HID paths instead of dereferencing it.
++	 */
++	if (!input)
++		return 0;
++
+ 	/* Protect against zero sized recursive calls from DOUBLE_REPORT_ID */
+ 	if (size < 1)
+ 		return 0;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Suvorov <oolaa@proton.me>
+Date: Mon, 19 Oct 2026 16:37:19 +0300
+Subject: [PATCH] HID: amd_sfh: Add DMI quirk for ASUS VivoBook Flip 14 TP420IA
+
+commit f006c637fabb686af495469ad01339ee3461ff14 upstream.
+
+Signed-off-by: Artem Suvorov <oolaa@proton.me>
+Acked-by: Basavaraj Natikar <Basavaraj.Natikar@amd.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/amd-sfh-hid/amd_sfh_pcie.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+index 08177bd3f7ae..2d54c8594014 100644
+--- a/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
++++ b/drivers/hid/amd-sfh-hid/amd_sfh_pcie.c
+@@ -329,6 +329,13 @@ static const struct dmi_system_id dmi_sfh_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Inspiron 7405 2n1"),
+ 		},
+ 	},
++	{
++		.callback = mp2_disable_intr,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "VivoBook_ASUSLaptop TP420IA"),
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Strogin <stefan@steils.org>
+Date: Thu, 26 Nov 2026 04:52:13 +0000
+Subject: [PATCH] HID: lenovo: add support for the X9 mouse side button
+
+commit 52a657c482cab1c8054ed1ed5acdfe5f7200bda3 upstream.
+
+Signed-off-by: Stefan Strogin <stefan@steils.org>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/Kconfig      |   2 +
+ drivers/hid/hid-ids.h    |   2 +
+ drivers/hid/hid-lenovo.c | 116 +++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 120 insertions(+)
+
+diff --git a/drivers/hid/Kconfig b/drivers/hid/Kconfig
+index c43e824428f0..b1d6abc218d8 100644
+--- a/drivers/hid/Kconfig
++++ b/drivers/hid/Kconfig
+@@ -639,6 +639,8 @@ config HID_LENOVO
+ 	- ThinkPad Compact Bluetooth Keyboard with TrackPoint (supports Fn keys)
+ 	- ThinkPad Compact USB Keyboard with TrackPoint (supports Fn keys)
+ 
++	This also supports the side button on the Lenovo X9 Edition mouse.
++
+ config HID_LENOVO_GO
+ 	tristate "HID Driver for Lenovo Legion Go Series Controllers"
+ 	depends on USB_HID
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index b104f8f35e58..4e3d27f54b06 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -920,6 +920,8 @@
+ #define USB_DEVICE_ID_LENOVO_LEGION_GO2_DINPUT		0x61ec
+ #define USB_DEVICE_ID_LENOVO_LEGION_GO2_DUAL_DINPUT	0x61ed
+ #define USB_DEVICE_ID_LENOVO_LEGION_GO2_FPS		0x61ee
++#define USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER	0x6207
++#define USB_DEVICE_ID_LENOVO_X9_MOUSE_BT	0x61cf
+ 
+ #define USB_VENDOR_ID_LETSKETCH		0x6161
+ #define USB_DEVICE_ID_WP9620N		0x4d15
+diff --git a/drivers/hid/hid-lenovo.c b/drivers/hid/hid-lenovo.c
+index 617bba662659..6c1a980ff955 100644
+--- a/drivers/hid/hid-lenovo.c
++++ b/drivers/hid/hid-lenovo.c
+@@ -785,9 +785,87 @@ static int lenovo_raw_event_TP_X12_tab(struct hid_device *hdev, u32 raw_data)
+ 	return 0;
+ }
+ 
++enum {
++	X9_USB_RELEASE     = 0x00,
++	X9_USB_SHORT_PRESS = 0x01,
++	X9_USB_LONG_PRESS  = 0x02,
++};
++
++static const u8 lenovo_x9_side_button_reports[][32] = {
++	[X9_USB_RELEASE]     = { 0x06, 0x04, 0xe0, 0x00, [31] = 0x6b },
++	[X9_USB_SHORT_PRESS] = { 0x06, 0x04, 0xe0, 0x01, [31] = 0x6a },
++	[X9_USB_LONG_PRESS]  = { 0x06, 0x04, 0xe0, 0x02, [31] = 0x69 },
++};
++
++static void lenovo_x9_raw_event(struct hid_device *hdev,
++				struct hid_report *report, u8 *data, int size)
++{
++	struct hid_field *field = hid_get_drvdata(hdev);
++	struct input_dev *input;
++	u8 state;
++
++	if (!(hdev->claimed & HID_CLAIMED_INPUT) || !field || !field->hidinput ||
++	    report != field->report || size != sizeof(lenovo_x9_side_button_reports[0]))
++		return;
++
++	state = data[3];
++	if (state >= ARRAY_SIZE(lenovo_x9_side_button_reports) ||
++	    memcmp(data, lenovo_x9_side_button_reports[state], size))
++		return;
++
++	input = field->hidinput->input;
++	input_report_key(input, BTN_SIDE, state == X9_USB_SHORT_PRESS);
++	input_report_key(input, BTN_EXTRA, state == X9_USB_LONG_PRESS);
++	input_sync(input);
++}
++
++static void lenovo_x9_bt_raw_event(struct hid_device *hdev,
++				   struct hid_report *report, u8 *data, int size)
++{
++	struct hid_field *field = hid_get_drvdata(hdev);
++	struct input_dev *input;
++	unsigned short button;
++
++	if (report->type != HID_INPUT_REPORT || report->id != 0x39 ||
++	    report->application != (HID_UP_MSVENDOR | 0x01) ||
++	    !(hdev->claimed & HID_CLAIMED_INPUT) || !field || !field->hidinput)
++		return;
++
++	if (size != 8 || data[1] != 0x01 || memchr_inv(data + 3, 0, 5))
++		return;
++
++	switch (data[2]) {
++	case 0x00:
++		button = 0;
++		break;
++	case 0x1f:
++		button = BTN_SIDE;
++		break;
++	case 0x1e:
++		button = BTN_EXTRA;
++		break;
++	default:
++		return;
++	}
++
++	input = field->hidinput->input;
++	input_report_key(input, BTN_SIDE, button == BTN_SIDE);
++	input_report_key(input, BTN_EXTRA, button == BTN_EXTRA);
++	input_sync(input);
++}
++
+ static int lenovo_raw_event(struct hid_device *hdev,
+ 			struct hid_report *report, u8 *data, int size)
+ {
++	switch (hdev->product) {
++	case USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER:
++		lenovo_x9_raw_event(hdev, report, data, size);
++		return 0;
++	case USB_DEVICE_ID_LENOVO_X9_MOUSE_BT:
++		lenovo_x9_bt_raw_event(hdev, report, data, size);
++		return 0;
++	}
++
+ 	/*
+ 	 * Compact USB keyboard's Fn-F12 report holds down many other keys, and
+ 	 * its own key is outside the usage page range. Remove extra
+@@ -1403,6 +1481,26 @@ static int lenovo_probe(struct hid_device *hdev,
+ 		goto err;
+ 	}
+ 
++	if (hdev->product == USB_DEVICE_ID_LENOVO_X9_MOUSE_BT) {
++		struct hid_field *field;
++
++		hdev->quirks |= HID_QUIRK_INPUT_PER_APP;
++		field = hid_find_field(hdev, HID_INPUT_REPORT, HID_GD_MOUSE, HID_UP_BUTTON | 1);
++		hid_set_drvdata(hdev, field);
++	} else if (hdev->product == USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER) {
++		struct hid_field *field;
++
++		/* Preserve hid-generic's per-application input devices */
++		hdev->quirks |= HID_QUIRK_INPUT_PER_APP;
++		field = hid_find_field(hdev, HID_INPUT_REPORT, 0xff0a0001,
++				       HID_UP_MSVENDOR | 0x03);
++		if (field && !field->report->id &&
++		    hid_report_len(field->report) == sizeof(lenovo_x9_side_button_reports[0])) {
++			hid_set_drvdata(hdev, field);
++			hdev->quirks |= HID_QUIRK_HIDINPUT_FORCE;
++		}
++	}
++
+ 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
+ 	if (ret) {
+ 		hid_err(hdev, "hid_hw_start failed\n");
+@@ -1445,6 +1543,10 @@ static int lenovo_probe(struct hid_device *hdev,
+ static int lenovo_reset_resume(struct hid_device *hdev)
+ {
+ 	switch (hdev->product) {
++	case USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER:
++		if (hdev->claimed & HID_CLAIMED_INPUT)
++			hidinput_reset_resume(hdev);
++		break;
+ 	case USB_DEVICE_ID_LENOVO_CUSBKBD:
+ 	case USB_DEVICE_ID_LENOVO_TPIIUSBKBD:
+ 		if (hdev->type == HID_TYPE_USBMOUSE)
+@@ -1525,6 +1627,8 @@ static void lenovo_remove(struct hid_device *hdev)
+ static int lenovo_input_configured(struct hid_device *hdev,
+ 		struct hid_input *hi)
+ {
++	struct hid_field *field;
++
+ 	switch (hdev->product) {
+ 		case USB_DEVICE_ID_LENOVO_TPKBD:
+ 		case USB_DEVICE_ID_LENOVO_CUSBKBD:
+@@ -1542,6 +1646,14 @@ static int lenovo_input_configured(struct hid_device *hdev,
+ 		case USB_DEVICE_ID_LENOVO_X13_TAB:
+ 			input_set_capability(hi->input, EV_KEY, KEY_PERFORMANCE);
+ 			break;
++		case USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER:
++		case USB_DEVICE_ID_LENOVO_X9_MOUSE_BT:
++			field = hid_get_drvdata(hdev);
++			if (field && field->hidinput == hi) {
++				input_set_capability(hi->input, EV_KEY, BTN_SIDE);
++				input_set_capability(hi->input, EV_KEY, BTN_EXTRA);
++			}
++			break;
+ 	}
+ 
+ 	return 0;
+@@ -1549,6 +1661,10 @@ static int lenovo_input_configured(struct hid_device *hdev,
+ 
+ 
+ static const struct hid_device_id lenovo_devices[] = {
++	{ HID_DEVICE(BUS_USB, HID_GROUP_GENERIC,
++		     USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_X9_MOUSE_RECEIVER) },
++	{ HID_DEVICE(BUS_BLUETOOTH, HID_GROUP_GENERIC,
++		     USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_X9_MOUSE_BT) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_TPKBD) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_CUSBKBD) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_LENOVO, USB_DEVICE_ID_LENOVO_TPIIUSBKBD) },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Vrachnis <john.al.vra@gmail.com>
+Date: Tue, 24 Nov 2026 21:27:27 +0200
+Subject: [PATCH] HID: quirks: ignore Sony cameras in USB charging mode
+
+commit 61456b4a944655f3527d492d7c9690e7d48cc930 upstream.
+
+Signed-off-by: John Vrachnis <john.al.vra@gmail.com>
+Signed-off-by: Jiri Kosina <jkosina@suse.com>
+---
+ drivers/hid/hid-ids.h    | 1 +
+ drivers/hid/hid-quirks.c | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
+index 4e3d27f54b06..7dc257eb3c00 100644
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -1377,6 +1377,7 @@
+ #define USB_DEVICE_ID_SONY_NAVIGATION_CONTROLLER	0x042f
+ #define USB_DEVICE_ID_SONY_BUZZ_CONTROLLER		0x0002
+ #define USB_DEVICE_ID_SONY_WIRELESS_BUZZ_CONTROLLER	0x1000
++#define USB_DEVICE_ID_SONY_CAMERA_CHARGING	0x0994
+ 
+ #define USB_VENDOR_ID_SONY_RHYTHM	0x12ba
+ #define USB_DEVICE_ID_SONY_PS3WIIU_GHLIVE	0x074b
+diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
+index c04ebccdb4fe..c0709a440056 100644
+--- a/drivers/hid/hid-quirks.c
++++ b/drivers/hid/hid-quirks.c
+@@ -987,6 +987,7 @@ static const struct hid_device_id hid_ignore_list[] = {
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_PHILIPS, USB_DEVICE_ID_PHILIPS_IEEE802154_DONGLE) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_POWERCOM, USB_DEVICE_ID_POWERCOM_UPS) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_SAI, USB_DEVICE_ID_CYPRESS_HIDCOM) },
++	{ HID_USB_DEVICE(USB_VENDOR_ID_SONY, USB_DEVICE_ID_SONY_CAMERA_CHARGING) },
+ #if IS_ENABLED(CONFIG_MOUSE_SYNAPTICS_USB)
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_SYNAPTICS, USB_DEVICE_ID_SYNAPTICS_TP) },
+ 	{ HID_USB_DEVICE(USB_VENDOR_ID_SYNAPTICS, USB_DEVICE_ID_SYNAPTICS_INT_TP) },

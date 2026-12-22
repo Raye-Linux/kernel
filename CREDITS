@@ -26,35 +26,47 @@ Raye
     0001 crash screen, 0002 evdev, 0009 EFI stub, raye-headers-config,
     secure-boot-lockdown, module-signing-key, x86-64-v3, tcp-default-bbr3.
 
-backports-*.patch: fixes from Linux 7.4, each with its upstream commit
-    Raye changed only what 7.3 needed; those patches say so.
+backports-*.patch: fixes from Linux 7.4, 7.5 and the maintainers' trees
+    Each names its commit. Raye changed only what 7.3 needed; those patches
+    say so.
 
-Aayush Kumar, Adolfo Morales Tena, ahmad baghereslami, Alen Tišljar,
-Alexander Selishchev, Alexey Subbota, Andrew Udvare, Andrey Starostin,
-Antheas Kapenekakis, Aritra Das, Arshdeep Singh, Avishek Sen, Bard Liao,
-Bean Huo, Benjamin J Pryor, Bharat Dev Burman, Binye Qi (weearc), Branislav
-Klocok, Bruno BOI, BurningHoryd, chris@kode54.net, Cian Ruane, Clark
-Wallace, Cryolitia PukNgae, Darren Chang, DemonPlayer, Denis Yakovlev,
-Dennis Nilsson, Dennis Rijsdijk, Derek J. Clark, Derin Eryilmaz, Devajith
-Jijush, Dimitri Wegner, Dirga Yuza, Dirk Su, Dustin Tacy, Ernst Persson,
-Felipe Calliari, Felipe Pesce, Fernando Rimoli, Giovanni Maria Mazzone,
-Gonçalo Miranda, Helge Bahmann, Hugo Deco, HyeongJun An, Ignacio Martín
-Arano, Ilya Pavlukhin, Imtiaz Chowdhury, Jaehoon Kim, JaeHoon Kim, James
-Barnette, James Fu, Jianjun Lang, Jiri Kosina, Josh Klecka, Jozef Riha,
-Jurica Vukadin, Justin Bacle, Justin Vargas, Kate Hsuan, Keane Mbae, Keith
-Harvey, Konstantin Nazarov, Krishna Chomal, Kuangyi Chiang, Liang Haowen,
-Lianqin Hu, Liu Eason, Lukasz Leczkowski, Luke Macken, Marco Giunta, Marco
-Scardovi, Markus Paltian, Matthew Schwartz, Mert Erdoğan, Michael Schwarz,
-Mikolaj Kucharski, Mohsen Tahmasebi, Moroz Tymofii, Muhammed Sariyildiz,
-Murat Bayraktar, Navon John Lukose, Nazmi Maizan, Nika Sommer, Nikolay
-Plastinin, Oleg Keri, Omar Alzand, Philip van der Matten, Pierre Pinon,
-Quentin Strydom, renpanpan, Rodnei Cilto, Roman Popov, Ruzal Daminov, Samuel
-Alhovuori, Samuel Leyva, sandrees2007-ctrl, Sandro Pischinger, Sergey
-Lebedev, Shahab Ghodsi, Shawn Rainey, Shuwen Bao, Stefan Binding, SungHwan
-Jung, Suryansh Singh, suso, Sven Jans, Tinoy Thomas, Tjark Effenberger,
-Vadym Shevchuk, Valery Teslenko, Viacheslav-Illia Detsyk, Viktor Sharha,
-Volodymyr Lurin, Walid Elonok, wangdicheng, William Alberto Jimenez Muñoz,
-yinguobing, Zhang Heng.
+Aayush Kumar, Abhishek Tamboli, Adolfo Morales Tena, ahmad baghereslami,
+Alen Tišljar, Alexander Selishchev, Alexey Subbota, Alireza Ahani, Amir
+Sabbaghi, Andreas Paul, Andrei Rusu de Castro, Andrew Udvare, Andrey
+Starostin, Antheas Kapenekakis, Aritra Das, Arshdeep Singh, Artem Suvorov,
+Avishek Sen, Bard Liao, Bean Huo, Benjamin J Pryor, Bharat Dev Burman, Binye
+Qi (weearc), Branislav Klocok, Bruno BOI, BurningHoryd, Chia-Lin Kao
+(AceLan), chris@kode54.net, Cian Ruane, Clark Wallace, Cryolitia PukNgae,
+Darren Chang, David Melikidze, David William Richmond Davies-Jones,
+DemonPlayer, Denis Yakovlev, Dennis Nilsson, Dennis Rijsdijk, Derek J.
+Clark, Derin Eryilmaz, Devajith Jijush, Dimitri Wegner, Dirga Yuza, Dirk Su,
+Dustin Tacy, Ernst Persson, Fedor Rodichev, Felipe Calliari, Felipe Pesce,
+Fernando Rimoli, Gabriel Monteiro de Souza, Giovanni Maria Mazzone, Gonçalo
+Miranda, Gururaj Naik, Harry Bit, Helge Bahmann, Hsinyi Chien, Hugo Deco,
+Hugo Sales, HyeongJun An, Ignacio Martín Arano, Ilya Pavlukhin, Imtiaz
+Chowdhury, Ivan Novikov, Jaehoon Kim, JaeHoon Kim, James Barnette, James Fu,
+Javier de Vega Ruiz, Jelle van der Waa, Jianjun Lang, Jiri Kosina, John
+Vrachnis, Jonah Dybas, Jose Villaseñor Montfort, Josh Klecka, Jozef Riha,
+Jurica Vukadin, Justin Bacle, Justin Vargas, kagaminehaku, Kate Hsuan, Keane
+Mbae, Keith Harvey, Kevin Cuperus, Konstantin Nazarov, Krishna Chomal,
+Kuangyi Chiang, Kuntay Keskin, Kutluk Kağan Türkay, Leonard Lausen, Liang
+Haowen, Lianqin Hu, Lin Tzu Yang, Liu Eason, Lukasz Leczkowski, Luke Macken,
+Marco Giunta, Marco Scardovi, MareDevi, Markus Paltian, Martin Szathmari,
+Mateus Seiboth, Matthew Schwartz, Mert Erdoğan, Michael Schwarz, Mikolaj
+Kucharski, Mohsen Tahmasebi, Moroz Tymofii, Muhammed Sariyildiz, Munique
+Feitoza, Murat Bayraktar, Navon John Lukose, Nazmi Maizan, Nick Myers, Nika
+Sommer, Nikita Ivannikov, Nikolay Plastinin, Oleg Keri, Omar Alzand, Phil
+McSwiggan, Philip van der Matten, Pierre Pinon, Quentin Strydom, renpanpan,
+Rodnei Cilto, Roman Popov, Ruzal Daminov, Salih Efe Ergür, Samuel Alhovuori,
+Samuel Leyva, Sander Ventrup, sandrees2007-ctrl, Sandro Pischinger, Sergey
+Lebedev, Seyed Mohammad Mahdi Hosseini, Shahab Ghodsi, Shan Rizvi, Shawn
+Rainey, Shuwen Bao, Slava Birin, Sourajyoti Basak, Sourav Nayak, Stefan
+Binding, Stefan Strogin, Stephan Lensky, Stijn Cleynhens, SungHwan Jung,
+Suryansh Singh, suso, Sven Jans, the-catman, Tinoy Thomas, Tjark
+Effenberger, Tom Hu, Vadym Shevchuk, Valery Teslenko, Viacheslav-Illia
+Detsyk, Vikas Kumawat, Viktor Sharha, Volodymyr Lurin, Walid Elonok,
+wangdicheng, William Alberto Jimenez Muñoz, Xiuqi Xu, yinguobing, Zhang
+Heng, Zicheng Hao.
 
 The older 7.0 series in patches/ names its sources in each patch and in
 docs/cachyos-xanmod-v1.md.

@@ -4312,3 +4312,923 @@ index acc56903aed6..4aa4ab421808 100644
  	{ "103C8F57", 2, INTERNAL, { CS35L41_LEFT, CS35L41_RIGHT, 0, 0 }, 0, 1, -1, 1000, 4000, 24 },
  	{ "104312AF", 2, INTERNAL, { CS35L41_LEFT, CS35L41_RIGHT, 0, 0 }, 1, 2, 0, 1000, 4500, 24 },
  	{ "10431433", 2, INTERNAL, { CS35L41_LEFT, CS35L41_RIGHT, 0, 0 }, 0, 1, -1, 1000, 4500, 24 },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Martin Szathmari <martin.szathmari@gmail.com>
+Date: Sun, 22 Nov 2026 22:58:57 +0100
+Subject: [PATCH] ALSA: hda/realtek: Fix speaker on ASUS ExpertBook B7402FEA
+ after Windows
+
+commit 2321b0b895394124f25b40ab91681c5639e3e1fe (sound.git for-next).
+
+Signed-off-by: Martin Szathmari <martin.szathmari@gmail.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index 5ad048ffb1f2..d4ef12510e9f 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -1116,6 +1116,21 @@ static void alc269vb_fixup_aspire_e1_coef(struct hda_codec *codec,
+ 		alc_update_coef_idx(codec, 0x0d, 0x6000, 0x6000);
+ }
+ 
++/*
++ * After a warm reboot from Windows, bit 4 of COEF 0x66 is left set, which
++ * mutes the internal speaker, and bit 10 of COEF 0x1b is left clear, which
++ * distorts the output. Restore both at init and resume.
++ */
++static void alc294_fixup_asus_spk_coefs(struct hda_codec *codec,
++					const struct hda_fixup *fix,
++					int action)
++{
++	if (action != HDA_FIXUP_ACT_INIT)
++		return;
++	alc_update_coef_idx(codec, 0x66, 1 << 4, 0);
++	alc_update_coef_idx(codec, 0x1b, 0, 1 << 10);
++}
++
+ static void alc269_fixup_pcm_44k(struct hda_codec *codec,
+ 				 const struct hda_fixup *fix, int action)
+ {
+@@ -4407,6 +4422,7 @@ enum {
+ 	ALC294_FIXUP_ASUS_ALLY_VERBS,
+ 	ALC294_FIXUP_ASUS_HPE,
+ 	ALC294_FIXUP_ASUS_COEF_1B,
++	ALC294_FIXUP_ASUS_SPK_COEFS,
+ 	ALC294_FIXUP_ASUS_GX502_HP,
+ 	ALC294_FIXUP_ASUS_GX502_PINS,
+ 	ALC294_FIXUP_ASUS_GX502_VERBS,
+@@ -6300,6 +6316,10 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.chained = true,
+ 		.chain_id = ALC289_FIXUP_ASUS_GA401,
+ 	},
++	[ALC294_FIXUP_ASUS_SPK_COEFS] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc294_fixup_asus_spk_coefs,
++	},
+ 	[ALC285_FIXUP_HP_GPIO_LED] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc285_fixup_hp_gpio_led,
+@@ -8290,6 +8310,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1043, 0x1a83, "ASUS UM5302LA", ALC287_FIXUP_CS35L41_I2C_2),
+ 	SND_PCI_QUIRK(0x1043, 0x1a8e, "ASUS G712LWS", ALC294_FIXUP_LENOVO_MIC_LOCATION),
+ 	SND_PCI_QUIRK(0x1043, 0x1a8f, "ASUS UX582ZS", ALC245_FIXUP_CS35L41_SPI_2),
++	SND_PCI_QUIRK(0x1043, 0x1b02, "ASUS ExpertBook B7402FEA", ALC294_FIXUP_ASUS_SPK_COEFS),
+ 	SND_PCI_QUIRK(0x1043, 0x1b11, "ASUS UX431DA", ALC294_FIXUP_ASUS_COEF_1B),
+ 	SND_PCI_QUIRK(0x1043, 0x1b13, "ASUS U41SV/GA403U", ALC285_FIXUP_ASUS_GA403U_HEADSET_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x1b93, "ASUS G614JVR/JIR", ALC245_FIXUP_CS35L41_SPI_2),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Salih=20Efe=20Erg=C3=BCr?= <mail@salihefee.com.tr>
+Date: Sat, 5 Dec 2026 21:41:02 +0300
+Subject: [PATCH] ALSA: hda/realtek: Fix headset microphone on ASUS UM5606WA
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit dde69b16103a5c3ebab8dd5539992f018d2d41d8 (sound.git for-next).
+
+Signed-off-by: Salih Efe Ergür <mail@salihefee.com.tr>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index d4ef12510e9f..c43b5eea05a4 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -3935,6 +3935,22 @@ static void alc2xx_fixup_headset_mic(struct hda_codec *codec,
+ 	}
+ }
+ 
++/* Enable headset mode while preserving UM5606WA speaker routing. */
++static void alc294_fixup_um5606wa_headset_mode(struct hda_codec *codec,
++					       const struct hda_fixup *fix,
++					       int action)
++{
++	static const struct hda_pintbl pincfgs[] = {
++		{ 0x19, 0x03a1103c },
++		{ }
++	};
++
++	if (action == HDA_FIXUP_ACT_PRE_PROBE)
++		snd_hda_apply_pincfgs(codec, pincfgs);
++
++	alc_fixup_headset_mode_no_hp_mic(codec, fix, action);
++}
++
+ static void alc245_fixup_hp_spectre_x360_eu0xxx(struct hda_codec *codec,
+ 					  const struct hda_fixup *fix, int action)
+ {
+@@ -4570,6 +4586,7 @@ enum {
+ 	ALC233_FIXUP_MEDION_MTL_SPK,
+ 	ALC233_FIXUP_STARLABS_STARFIGHTER,
+ 	ALC294_FIXUP_BASS_SPEAKER_15,
++	ALC294_FIXUP_ASUS_UM5606WA_HEADSET_MIC,
+ 	ALC283_FIXUP_DELL_HP_RESUME,
+ 	ALC294_FIXUP_ASUS_CS35L41_SPI_2,
+ 	ALC274_FIXUP_HP_AIO_BIND_DACS,
+@@ -7347,6 +7364,12 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.chained = true,
+ 		.chain_id = ALC269_FIXUP_LIMIT_INT_MIC_BOOST,
+ 	},
++	[ALC294_FIXUP_ASUS_UM5606WA_HEADSET_MIC] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc294_fixup_um5606wa_headset_mode,
++		.chained = true,
++		.chain_id = ALC294_FIXUP_BASS_SPEAKER_15,
++	},
+ 	[ALC294_FIXUP_BASS_SPEAKER_15] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc294_fixup_bass_speaker_15,
+@@ -8333,7 +8356,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1043, 0x1d42, "ASUS Zephyrus G14 2022", ALC289_FIXUP_ASUS_GA401),
+ 	SND_PCI_QUIRK(0x1043, 0x1d4e, "ASUS TM420", ALC256_FIXUP_ASUS_HPE),
+ 	SND_PCI_QUIRK(0x1043, 0x1da2, "ASUS UP6502ZA/ZD", ALC245_FIXUP_CS35L41_SPI_2),
+-	SND_PCI_QUIRK(0x1043, 0x1df3, "ASUS UM5606WA", ALC294_FIXUP_BASS_SPEAKER_15),
++	SND_PCI_QUIRK(0x1043, 0x1df3, "ASUS UM5606WA", ALC294_FIXUP_ASUS_UM5606WA_HEADSET_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x1264, "ASUS UM5606KA", ALC294_FIXUP_BASS_SPEAKER_15),
+ 	SND_PCI_QUIRK(0x1043, 0x1e02, "ASUS UX3402ZA", ALC245_FIXUP_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1043, 0x1e03, "ASUS ExpertBook B3402FVA", ALC256_FIXUP_ASUS_HPE),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Salih=20Efe=20Erg=C3=BCr?= <mail@salihefee.com.tr>
+Date: Sun, 6 Dec 2026 17:56:51 +0300
+Subject: [PATCH] ALSA: hda/realtek: Limit microphone gain on ASUS UM5606WA
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit d2725ff1ae17052d2fa9424ae295fc85493d1510 (sound.git for-next).
+
+Signed-off-by: Salih Efe Ergür <mail@salihefee.com.tr>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index c43b5eea05a4..491ab3b70ea1 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -3949,6 +3949,28 @@ static void alc294_fixup_um5606wa_headset_mode(struct hda_codec *codec,
+ 		snd_hda_apply_pincfgs(codec, pincfgs);
+ 
+ 	alc_fixup_headset_mode_no_hp_mic(codec, fix, action);
++
++	if (action == HDA_FIXUP_ACT_PROBE) {
++		hda_nid_t nid;
++
++		/* Keep the native 10 dB step, but exclude the noisy higher boosts. */
++		for (nid = 0x12; nid <= 0x13; nid++) {
++			unsigned int caps = query_amp_caps(codec, nid, HDA_INPUT);
++
++			caps &= ~AC_AMPCAP_NUM_STEPS;
++			caps |= 1 << AC_AMPCAP_NUM_STEPS_SHIFT;
++			snd_hda_override_amp_caps(codec, nid, HDA_INPUT, caps);
++		}
++
++		/* ADCs have 0.75 dB steps and 0 dB at step 23: step 55 is +24 dB. */
++		for (nid = 0x07; nid <= 0x09; nid++) {
++			unsigned int caps = query_amp_caps(codec, nid, HDA_INPUT);
++
++			caps &= ~AC_AMPCAP_NUM_STEPS;
++			caps |= 55 << AC_AMPCAP_NUM_STEPS_SHIFT;
++			snd_hda_override_amp_caps(codec, nid, HDA_INPUT, caps);
++		}
++	}
+ }
+ 
+ static void alc245_fixup_hp_spectre_x360_eu0xxx(struct hda_codec *codec,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hsinyi Chien <suzu1dev@gmail.com>
+Date: Mon, 7 Dec 2026 22:35:38 +0800
+Subject: [PATCH] ALSA: hda/realtek: Honor no_shutup_pins in alc225_shutup()
+
+commit 3e0fdec8c732334805da0d0957b74d602e179d67 (sound.git for-next).
+
+Signed-off-by: Hsinyi Chien <suzu1dev@gmail.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index 491ab3b70ea1..eeaa042f064d 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -687,12 +687,14 @@ static void alc225_shutup(struct hda_codec *codec)
+ 
+ 		msleep(75);
+ 
+-		if (hp1_pin_sense)
+-			snd_hda_codec_write(codec, hp_pin, 0,
+-				    AC_VERB_SET_PIN_WIDGET_CONTROL, 0x0);
+-		if (hp2_pin_sense)
+-			snd_hda_codec_write(codec, 0x16, 0,
+-				    AC_VERB_SET_PIN_WIDGET_CONTROL, 0x0);
++		if (!spec->no_shutup_pins) {
++			if (hp1_pin_sense)
++				snd_hda_codec_write(codec, hp_pin, 0,
++					    AC_VERB_SET_PIN_WIDGET_CONTROL, 0x0);
++			if (hp2_pin_sense)
++				snd_hda_codec_write(codec, 0x16, 0,
++					    AC_VERB_SET_PIN_WIDGET_CONTROL, 0x0);
++		}
+ 
+ 		msleep(75);
+ 		alc_update_coef_idx(codec, 0x4a, 3 << 10, 0);
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hsinyi Chien <suzu1dev@gmail.com>
+Date: Mon, 7 Dec 2026 22:35:39 +0800
+Subject: [PATCH] ALSA: hda/realtek: Fix headphone jack pop on ASUS GU605C
+
+commit 29f88384694dfdbe01e784f5e6f68653fa5f9533 (sound.git for-next).
+
+Signed-off-by: Hsinyi Chien <suzu1dev@gmail.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index eeaa042f064d..dc631abd0fc4 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -4602,6 +4602,7 @@ enum {
+ 	ALC285_FIXUP_ASUS_GA403U_I2C_SPEAKER2_TO_DAC1,
+ 	ALC285_FIXUP_ASUS_GU605_SPI_2_HEADSET_MIC,
+ 	ALC285_FIXUP_ASUS_GU605_SPI_SPEAKER2_TO_DAC1,
++	ALC285_FIXUP_ASUS_GU605C_NO_SHUTUP,
+ 	ALC287_FIXUP_LENOVO_THKPAD_WH_ALC1318,
+ 	ALC256_FIXUP_CHROME_BOOK,
+ 	ALC245_FIXUP_CLEVO_NOISY_MIC,
+@@ -7337,6 +7338,12 @@ static const struct hda_fixup alc269_fixups[] = {
+ 			{ }
+ 		},
+ 	},
++	[ALC285_FIXUP_ASUS_GU605C_NO_SHUTUP] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc_fixup_no_shutup,
++		.chained = true,
++		.chain_id = ALC285_FIXUP_ASUS_GU605_SPI_SPEAKER2_TO_DAC1,
++	},
+ 	[ALC285_FIXUP_ASUS_GA403U_I2C_SPEAKER2_TO_DAC1] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc285_fixup_speaker2_to_dac1,
+@@ -8272,7 +8279,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x103c, 0x8f9b, "HP EliteBook 6 G2a 16", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
+ 	SND_PCI_QUIRK(0x1043, 0x1024, "ASUS Zephyrus G14 2025", ALC285_FIXUP_ASUS_GA403U_HEADSET_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x1032, "ASUS VivoBook X513EA", ALC256_FIXUP_ASUS_MIC_NO_PRESENCE),
+-	SND_PCI_QUIRK(0x1043, 0x1034, "ASUS GU605C", ALC285_FIXUP_ASUS_GU605_SPI_SPEAKER2_TO_DAC1),
++	SND_PCI_QUIRK(0x1043, 0x1034, "ASUS GU605C", ALC285_FIXUP_ASUS_GU605C_NO_SHUTUP),
+ 	SND_PCI_QUIRK(0x103c, 0x900c, "HP ZBook Ultra G1a 14", ALC285_FIXUP_HP_GPIO_LED),
+ 	SND_PCI_QUIRK(0x1043, 0x103e, "ASUS X540SA", ALC256_FIXUP_ASUS_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x103f, "ASUS TX300", ALC282_FIXUP_ASUS_TX300),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phil McSwiggan <GitMcSwig@gmail.com>
+Date: Mon, 7 Dec 2026 19:57:11 +0000
+Subject: [PATCH] ALSA: hda/realtek: Fix woofer bass on Dell Inspiron 16 7640
+ 2-in-1
+
+commit 6b83cc517fc0afedcdfed86e2611d565ceaa4ceb (sound.git for-next).
+
+Signed-off-by: Phil McSwiggan <GitMcSwig@gmail.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 52 ++++++++++++++++++++++++++++++-
+ 1 file changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index dc631abd0fc4..c61ac02d8c30 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -3892,6 +3892,42 @@ static void alc295_fixup_dell_inspiron_top_speakers(struct hda_codec *codec,
+ 	}
+ }
+ 
++/*
++ * Main speakers on NID 0x14 share DAC 0x02 with the headphone. The woofers
++ * behind the TAS2781 amps on NID 0x17 go on DAC 0x03, as sharing DAC 0x02
++ * with NID 0x14 loses bass.
++ */
++static void alc295_fixup_dell_tas2781_bass_spk(struct hda_codec *codec,
++					       const struct hda_fixup *fix, int action)
++{
++	static const struct hda_pintbl pincfgs[] = {
++		{ 0x14, 0x90170150 }, /* speaker */
++		{ 0x17, 0x90170151 }, /* bass speaker */
++		{ }
++	};
++	static const hda_nid_t conn[] = { 0x02, 0x03 };
++	static const hda_nid_t preferred_pairs[] = {
++		0x14, 0x02,
++		0x17, 0x03,
++		0x21, 0x02,
++		0
++	};
++	struct alc_spec *spec = codec->spec;
++
++	switch (action) {
++	case HDA_FIXUP_ACT_PRE_PROBE:
++		snd_hda_apply_pincfgs(codec, pincfgs);
++		snd_hda_override_conn_list(codec, 0x17, ARRAY_SIZE(conn), conn);
++		spec->gen.preferred_dacs = preferred_pairs;
++		break;
++	case HDA_FIXUP_ACT_BUILD:
++		/* DAC 0x02 also feeds the headphone; keep PA on Master only */
++		rename_ctl(codec, "Front Playback Volume", "DAC1 Playback Volume");
++		rename_ctl(codec, "Bass Speaker Playback Volume", "DAC2 Playback Volume");
++		break;
++	}
++}
++
+ /* Forcibly assign NID 0x03 to HP while NID 0x02 to SPK */
+ static void alc287_fixup_bind_dacs(struct hda_codec *codec,
+ 				    const struct hda_fixup *fix, int action)
+@@ -4576,6 +4612,8 @@ enum {
+ 	ALC287_FIXUP_ASUS_ALLY_X_SPEAKER,
+ 	ALC287_FIXUP_ASUS_ALLY_X_I2C,
+ 	ALC295_FIXUP_DELL_TAS2781_I2C,
++	ALC295_FIXUP_DELL_TAS2781_BASS_SPK,
++	ALC295_FIXUP_DELL_TAS2781_I2C_BASS_SPK,
+ 	ALC245_FIXUP_TAS2781_SPI_2,
+ 	ALC287_FIXUP_TXNW2781_I2C,
+ 	ALC287_FIXUP_TXNW2781_I2C_ASUS,
+@@ -6296,6 +6334,18 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.chained = true,
+ 		.chain_id = ALC289_FIXUP_DUAL_SPK
+ 	},
++	[ALC295_FIXUP_DELL_TAS2781_BASS_SPK] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc295_fixup_dell_tas2781_bass_spk,
++		.chained = true,
++		.chain_id = ALC269_FIXUP_DELL4_MIC_NO_PRESENCE
++	},
++	[ALC295_FIXUP_DELL_TAS2781_I2C_BASS_SPK] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = tas2781_fixup_tias_i2c,
++		.chained = true,
++		.chain_id = ALC295_FIXUP_DELL_TAS2781_BASS_SPK
++	},
+ 	[ALC294_FIXUP_ASUS_GU502_PINS] = {
+ 		.type = HDA_FIXUP_PINS,
+ 		.v.pins = (const struct hda_pintbl[]) {
+@@ -7768,7 +7818,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1028, 0x0c4d, "Dell", ALC287_FIXUP_CS35L41_I2C_4),
+ 	SND_PCI_QUIRK(0x1028, 0x0c90, "Alienware x16 R2", ALC289_FIXUP_DUAL_SPK),
+ 	SND_PCI_QUIRK(0x1028, 0x0c94, "Dell Polaris 3 metal", ALC295_FIXUP_DELL_TAS2781_I2C),
+-	SND_PCI_QUIRK(0x1028, 0x0c96, "Dell Polaris 2in1", ALC295_FIXUP_DELL_TAS2781_I2C),
++	SND_PCI_QUIRK(0x1028, 0x0c96, "Dell Inspiron 16 7640 2-in-1", ALC295_FIXUP_DELL_TAS2781_I2C_BASS_SPK),
+ 	SND_PCI_QUIRK(0x1028, 0x0cbd, "Dell Oasis 13 CS MTL-U", ALC289_FIXUP_DELL_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1028, 0x0cbe, "Dell Oasis 13 2-IN-1 MTL-U", ALC289_FIXUP_DELL_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1028, 0x0cbf, "Dell Oasis 13 Low Weight MTU-L", ALC289_FIXUP_DELL_CS35L41_SPI_2),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ivan Novikov <ivan@novikov.lv>
+Date: Tue, 8 Dec 2026 11:12:14 +0800
+Subject: [PATCH] ALSA: hda/realtek: Fix headset mic and buttons on Acer
+ Predator PT315-53
+
+commit 0b38c5ea35a70c4033b568ab2f426d3e363fbb0d (sound.git for-next).
+
+Signed-off-by: Ivan Novikov <ivan@novikov.lv>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index c61ac02d8c30..124fc06bee0f 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -4011,6 +4011,24 @@ static void alc294_fixup_um5606wa_headset_mode(struct hda_codec *codec,
+ 	}
+ }
+ 
++/* Headset mic presence is detectable only in headset mode; select it manually */
++static void alc295_fixup_acer_headset_jack(struct hda_codec *codec,
++					   const struct hda_fixup *fix, int action)
++{
++	struct alc_spec *spec = codec->spec;
++	static const struct hda_pintbl pincfgs[] = {
++		{ 0x19, 0x03a1113c }, /* headset mic, no presence detect */
++		{ }
++	};
++
++	if (action == HDA_FIXUP_ACT_PRE_PROBE) {
++		snd_hda_apply_pincfgs(codec, pincfgs);
++		spec->gen.suppress_auto_mic = 1;
++	}
++	alc_fixup_headset_mode_no_hp_mic(codec, fix, action);
++	alc_fixup_headset_jack(codec, fix, action);
++}
++
+ static void alc245_fixup_hp_spectre_x360_eu0xxx(struct hda_codec *codec,
+ 					  const struct hda_fixup *fix, int action)
+ {
+@@ -4628,6 +4646,7 @@ enum {
+ 	ALC287_FIXUP_CS35L41_I2C_4_THINKPAD_ACPI,
+ 	ALC287_FIXUP_MG_RTKC_CSAMP_CS35L41_I2C_4_THINKPAD,
+ 	ALC2XX_FIXUP_HEADSET_MIC,
++	ALC295_FIXUP_ACER_HEADSET_JACK,
+ 	ALC289_FIXUP_DELL_CS35L41_SPI_2,
+ 	ALC256_FIXUP_ACER_SFG16_MICMUTE_LED,
+ 	ALC256_FIXUP_ACER_HEADSET_MICMUTE_LED,
+@@ -7327,6 +7346,10 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc2xx_fixup_headset_mic,
+ 	},
++	[ALC295_FIXUP_ACER_HEADSET_JACK] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc295_fixup_acer_headset_jack,
++	},
+ 	[ALC289_FIXUP_DELL_CS35L41_SPI_2] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = cs35l41_fixup_spi_two,
+@@ -7710,6 +7733,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1025, 0x151e, "Acer Nitro AN515-45", ALC2XX_FIXUP_HEADSET_MIC),
+ 	SND_PCI_QUIRK(0x1025, 0x1534, "Acer Predator PH315-54", ALC255_FIXUP_ACER_MIC_NO_PRESENCE),
+ 	SND_PCI_QUIRK(0x1025, 0x1539, "Acer Nitro 5 AN515-57", ALC2XX_FIXUP_HEADSET_MIC),
++	SND_PCI_QUIRK(0x1025, 0x1540, "Acer Predator PT315-53", ALC295_FIXUP_ACER_HEADSET_JACK),
+ 	SND_PCI_QUIRK(0x1025, 0x159c, "Acer Nitro 5 AN515-58", ALC287_FIXUP_ACER_MICMUTE_LED),
+ 	SND_PCI_QUIRK(0x1025, 0x1597, "Acer Nitro 5 AN517-55", ALC2XX_FIXUP_HEADSET_MIC),
+ 	SND_PCI_QUIRK(0x1025, 0x159e, "Acer Nitro 5 AN515-46", ALC2XX_FIXUP_HEADSET_MIC),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Chia-Lin Kao (AceLan)" <acelan.kao@canonical.com>
+Date: Wed, 9 Dec 2026 08:24:56 +0800
+Subject: [PATCH] ALSA: hda/realtek: Add quirks for new HP HDA audio platforms
+
+commit 66564cc619b2a79e48ce6aaab99ad9397f98358b (sound.git for-next).
+
+Signed-off-by: Chia-Lin Kao (AceLan) <acelan.kao@canonical.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index 124fc06bee0f..027f0ff8237e 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -8335,6 +8335,8 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x103c, 0x8f19, "HP EliteBook 6 G2a 16", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
+ 	SND_PCI_QUIRK(0x103c, 0x8f2d, "HP Auster 14", ALC287_FIXUP_CS35L41_I2C_2),
+ 	SND_PCI_QUIRK(0x103c, 0x8f2e, "HP Auster 14", ALC287_FIXUP_CS35L41_I2C_2),
++	SND_PCI_QUIRK(0x103c, 0x8f2f, "HP Cheddar 13X", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x8f30, "HP Cheddar 13X", ALC236_FIXUP_HP_GPIO_LED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f37, "HP EliteBook 6 G2i", ALC236_FIXUP_HP_GPIO_LED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f38, "HP EliteBook 6 G2i", ALC236_FIXUP_HP_GPIO_LED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f39, "HP EliteBook 6 G2i", ALC236_FIXUP_HP_GPIO_LED),
+@@ -8349,6 +8351,23 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x103c, 0x8f7e, "HP Messi", ALC245_FIXUP_HP_TAS2781_I2C_MUTE_LED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f94, "HP ZBook 8 G2a 14", ALC245_FIXUP_HP_TAS2781_I2C_MUTE_LED_INVERTED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f95, "HP ZBook 8 G2a 16", ALC245_FIXUP_HP_TAS2781_I2C_MUTE_LED_INVERTED),
++	SND_PCI_QUIRK(0x103c, 0x9032, "HP ZBook X G3i 16", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x9033, "HP ZBook X G3i 16", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x9035, "HP Cheddar 13X", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x9036, "HP ZBook X G3i 16", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x9038, "HP Rummikub 14 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x9039, "HP Rummikub 16 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x903a, "HP Scrabble 14 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x903b, "HP Scrabble 16 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x903c, "HP Scrabble 14 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x903d, "HP Scrabble 16 G3i", ALC236_FIXUP_HP_GPIO_LED),
++	SND_PCI_QUIRK(0x103c, 0x904c, "HP Scrabble 14 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x904d, "HP Scrabble 16 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x904e, "HP Rummikub 14 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x904f, "HP Rummikub 16 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x9050, "HP Scrabble/Rummikub 14 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x9051, "HP Scrabble/Rummikub 16 G3a", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
++	SND_PCI_QUIRK(0x103c, 0x9068, "HP ZBook Fury 16 G3i", ALC245_FIXUP_HP_TAS2781_I2C_MUTE_LED),
+ 	SND_PCI_QUIRK(0x103c, 0x8f9a, "HP EliteBook 6 G2a 14", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
+ 	SND_PCI_QUIRK(0x103c, 0x8f9b, "HP EliteBook 6 G2a 16", ALC236_FIXUP_HP_MUTE_LED_MICMUTE_VREF),
+ 	SND_PCI_QUIRK(0x1043, 0x1024, "ASUS Zephyrus G14 2025", ALC285_FIXUP_ASUS_GA403U_HEADSET_MIC),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Rusu de Castro <arc@empyreal.works>
+Date: Mon, 14 Dec 2026 17:54:14 +0000
+Subject: [PATCH] ALSA: hda/realtek: disable internal mic boost on ASUS ROG
+ Flow Z13 GZ302
+
+commit 1592ce77500e97da6d8e678df1f4c1fe404dc4b1 (sound.git for-next).
+
+Signed-off-by: Andrei Rusu de Castro <arc@empyreal.works>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 35 +++++++++++++++++++++++++++++--
+ 1 file changed, 33 insertions(+), 2 deletions(-)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index 027f0ff8237e..d57713878f97 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -2576,6 +2576,30 @@ static void alc_fixup_tpt470_dock(struct hda_codec *codec,
+ 	}
+ }
+ 
++/* On the ASUS ROG Flow Z13 GZ302EA/GZ302EAC the internal mic noise is
++ * already high at 0 dB. With the pin boost and the ADC gain at maximum
++ * (+60 dB in total) the noise alone drives the signal to full scale, and
++ * each boost step adds more noise than the same ADC gain. Remove the pin
++ * boost from the internal mic pins; the ADC still provides up to +30 dB.
++ */
++static void alc294_fixup_asus_gz302_mic(struct hda_codec *codec,
++					const struct hda_fixup *fix,
++					int action)
++{
++	static const hda_nid_t pins[] = { 0x12, 0x13 };
++	int i;
++
++	if (action != HDA_FIXUP_ACT_PRE_PROBE)
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(pins); i++)
++		snd_hda_override_amp_caps(codec, pins[i], HDA_INPUT,
++					  (0x00 << AC_AMPCAP_OFFSET_SHIFT) |
++					  (0x00 << AC_AMPCAP_NUM_STEPS_SHIFT) |
++					  (0x27 << AC_AMPCAP_STEP_SIZE_SHIFT) |
++					  (0 << AC_AMPCAP_MUTE_SHIFT));
++}
++
+ static void alc_fixup_tpt470_dacs(struct hda_codec *codec,
+ 				  const struct hda_fixup *fix, int action)
+ {
+@@ -4704,6 +4728,7 @@ enum {
+ 	ALC256_FIXUP_ASUS_SPEAKER_COEFS,
+ 	ALC245_FIXUP_MINISFORUM_V3_MIC_NO_PRESENCE,
+ 	ALC287_FIXUP_TAS2781_I2C_DAC,
++	ALC294_FIXUP_ASUS_GZ302_MIC,
+ };
+ 
+ /* A special fixup for Lenovo C940 and Yoga Duet 7;
+@@ -7683,6 +7708,12 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.chained = true,
+ 		.chain_id = ALC245_FIXUP_BASS_HP_DAC
+ 	},
++	[ALC294_FIXUP_ASUS_GZ302_MIC] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = alc294_fixup_asus_gz302_mic,
++		.chained = true,
++		.chain_id = ALC287_FIXUP_CS35L41_I2C_2,
++	},
+ };
+ 
+ static const struct hda_quirk alc269_fixup_tbl[] = {
+@@ -8420,7 +8451,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1043, 0x14e3, "ASUS G513PI/PU/PV", ALC287_FIXUP_CS35L41_I2C_2),
+ 	SND_PCI_QUIRK(0x1043, 0x14f2, "ASUS VivoBook X515JA", ALC256_FIXUP_ASUS_MIC_NO_PRESENCE),
+ 	SND_PCI_QUIRK(0x1043, 0x1503, "ASUS G733PY/PZ/PZV/PYV", ALC287_FIXUP_CS35L41_I2C_2),
+-	SND_PCI_QUIRK(0x1043, 0x1514, "ASUS ROG Flow Z13 GZ302EAC", ALC287_FIXUP_CS35L41_I2C_2),
++	SND_PCI_QUIRK(0x1043, 0x1514, "ASUS ROG Flow Z13 GZ302EAC", ALC294_FIXUP_ASUS_GZ302_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x1517, "Asus Zenbook UX31A", ALC269VB_FIXUP_ASUS_ZENBOOK_UX31A),
+ 	SND_PCI_QUIRK(0x1043, 0x1533, "ASUS GV302XA/XJ/XQ/XU/XV/XI", ALC287_FIXUP_CS35L41_I2C_2),
+ 	SND_PCI_QUIRK(0x1043, 0x1573, "ASUS GZ301VV/VQ/VU/VJ/VA/VC/VE/VVC/VQC/VUC/VJC/VEC/VCC", ALC285_FIXUP_ASUS_HEADSET_MIC),
+@@ -8506,7 +8537,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x1043, 0x1f62, "ASUS UX7602ZM", ALC245_FIXUP_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1043, 0x1f63, "ASUS P5405CSA", ALC245_FIXUP_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1043, 0x1f92, "ASUS ROG Flow X16", ALC289_FIXUP_ASUS_GA401),
+-	SND_PCI_QUIRK(0x1043, 0x1fb3, "ASUS ROG Flow Z13 GZ302EA", ALC287_FIXUP_CS35L41_I2C_2),
++	SND_PCI_QUIRK(0x1043, 0x1fb3, "ASUS ROG Flow Z13 GZ302EA", ALC294_FIXUP_ASUS_GZ302_MIC),
+ 	SND_PCI_QUIRK(0x1043, 0x3011, "ASUS B5605CVA", ALC245_FIXUP_CS35L41_SPI_2),
+ 	SND_PCI_QUIRK(0x1043, 0x3030, "ASUS ZN270IE", ALC256_FIXUP_ASUS_AIO_GPIO2),
+ 	SND_PCI_QUIRK(0x1043, 0x3061, "ASUS B3405CCA", ALC294_FIXUP_ASUS_CS35L41_SPI_2),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Cuperus <cuperus.kevin@hotmail.com>
+Date: Wed, 9 Dec 2026 17:55:38 -0500
+Subject: [PATCH] ALSA: hda/realtek: Add MAX98390 fixup for Samsung Galaxy
+ Book4 Pro 360
+
+commit 62e82ea66077ee8d9c3b3a4311de7cc5c87497f1 (sound.git for-next).
+
+Signed-off-by: Kevin Cuperus <cuperus.kevin@hotmail.com>
+Signed-off-by: Stephan Lensky <linux@slensky.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index d57713878f97..0cba281b9978 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -3573,6 +3573,12 @@ static void cs35l41_fixup_spi_four(struct hda_codec *codec, const struct hda_fix
+ 	comp_generic_fixup(codec, action, "spi", "CSC3551", "-%s:00-cs35l41-hda.%d", 4);
+ }
+ 
++static void max98390_fixup_i2c_four(struct hda_codec *codec, const struct hda_fixup *fix,
++				    int action)
++{
++	comp_generic_fixup(codec, action, "i2c", "MAX98390", "-%s:00-max98390-hda.%d", 4);
++}
++
+ static void alc287_fixup_legion_16achg6_speakers(struct hda_codec *cdc, const struct hda_fixup *fix,
+ 						 int action)
+ {
+@@ -4565,6 +4571,7 @@ enum {
+ 	ALC298_FIXUP_MSI_GE66_ALC1316_AMP,
+ 	ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS,
+ 	ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS,
++	ALC298_FIXUP_SAMSUNG_MAX98390_4_AMPS,
+ 	ALC298_FIXUP_LG_GRAM_STYLE_14,
+ 	ALC298_FIXUP_RAZER_BLADE16_2025_PINS,
+ 	ALC298_FIXUP_RAZER_BLADE16_2025,
+@@ -6538,6 +6545,10 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc298_fixup_samsung_amp_v2_4_amps
+ 	},
++	[ALC298_FIXUP_SAMSUNG_MAX98390_4_AMPS] = {
++		.type = HDA_FIXUP_FUNC,
++		.v.func = max98390_fixup_i2c_four
++	},
+ 	[ALC298_FIXUP_LG_GRAM_STYLE_14] = {
+ 		.type = HDA_FIXUP_FUNC,
+ 		.v.func = alc298_fixup_lg_gram_style_14
+@@ -8625,6 +8636,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x144d, 0xc870, "Samsung Galaxy Book2 Pro (NP950XED)", ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc872, "Samsung Galaxy Book2 Pro (NP950XEE)", ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc886, "Samsung Galaxy Book3 Pro (NP964XFG)", ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS),
++	SND_PCI_QUIRK(0x144d, 0xc892, "Samsung Galaxy Book4 Pro 360 (NP960QGK)", ALC298_FIXUP_SAMSUNG_MAX98390_4_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc902, "Samsung Galaxy Book5 360 (NP750QHA)", ALC256_FIXUP_SAMSUNG_HEADPHONE_VERY_QUIET),
+ 	SND_PCI_QUIRK(0x144d, 0xc1ca, "Samsung Galaxy Book3 Pro 360 (NP960QFG)", ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc1cb, "Samsung Galaxy Book3 Pro 360 (NP965QFG)", ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS),
+@@ -9249,6 +9261,7 @@ static const struct hda_model_fixup alc269_fixup_models[] = {
+ 	{.id = ALC298_FIXUP_MSI_GE66_ALC1316_AMP, .name = "alc298-alc1316-amp"},
+ 	{.id = ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS, .name = "alc298-samsung-amp-v2-2-amps"},
+ 	{.id = ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS, .name = "alc298-samsung-amp-v2-4-amps"},
++	{.id = ALC298_FIXUP_SAMSUNG_MAX98390_4_AMPS, .name = "alc298-samsung-max98390-4-amps"},
+ 	{.id = ALC256_FIXUP_SAMSUNG_HEADPHONE_VERY_QUIET, .name = "alc256-samsung-headphone"},
+ 	{.id = ALC255_FIXUP_XIAOMI_HEADSET_MIC, .name = "alc255-xiaomi-headset"},
+ 	{.id = ALC274_FIXUP_HP_MIC, .name = "alc274-hp-mic-detect"},
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stephan Lensky <linux@slensky.com>
+Date: Wed, 9 Dec 2026 17:55:39 -0500
+Subject: [PATCH] ALSA: hda/realtek: Add MAX98390 fixup for Samsung Galaxy
+ Book5 Pro
+
+commit e1e553fc1fb67532fe38c48aae9d80851b041b8a (sound.git for-next).
+
+Tested-by: David Bartlett <david.bartlett73@gmail.com>
+Signed-off-by: Stephan Lensky <linux@slensky.com>
+Signed-off-by: Takashi Iwai <tiwai@suse.de>
+---
+ sound/hda/codecs/realtek/alc269.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
+index 0cba281b9978..0456413308e4 100644
+--- a/sound/hda/codecs/realtek/alc269.c
++++ b/sound/hda/codecs/realtek/alc269.c
+@@ -8632,6 +8632,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
+ 	SND_PCI_QUIRK(0x144d, 0xc876, "Samsung 730QED (NP730QED-KA2US)", ALC256_FIXUP_SAMSUNG_HEADPHONE_VERY_QUIET),
+ 	SND_PCI_QUIRK(0x144d, 0xca03, "Samsung Galaxy Book2 Pro 360 (NP930QED)", ALC298_FIXUP_SAMSUNG_AMP),
+ 	SND_PCI_QUIRK(0x144d, 0xca06, "Samsung Galaxy Book3 360 (NP730QFG)", ALC298_FIXUP_SAMSUNG_HEADPHONE_VERY_QUIET),
++	SND_PCI_QUIRK(0x144d, 0xca08, "Samsung Galaxy Book5 Pro (NP940XHA)", ALC298_FIXUP_SAMSUNG_MAX98390_4_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc868, "Samsung Galaxy Book2 Pro (NP930XED)", ALC298_FIXUP_SAMSUNG_AMP),
+ 	SND_PCI_QUIRK(0x144d, 0xc870, "Samsung Galaxy Book2 Pro (NP950XED)", ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS),
+ 	SND_PCI_QUIRK(0x144d, 0xc872, "Samsung Galaxy Book2 Pro (NP950XEE)", ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Wed, 4 Nov 2026 14:58:00 -0800
+Subject: [PATCH] ASoC: amd: acp-config: force SoundWire probe on ASUS RC74XA
+
+commit 817b86669dcedafac058b6190346a7bfba969b94 (sound.git for-next).
+
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
+Signed-off-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/amd/acp-config.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/sound/soc/amd/acp-config.c b/sound/soc/amd/acp-config.c
+index f7af1035bd92..9daca39fc02c 100644
+--- a/sound/soc/amd/acp-config.c
++++ b/sound/soc/amd/acp-config.c
+@@ -153,6 +153,13 @@ static const struct dmi_system_id acp70_acpi_flag_override_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Claw A8 BZ2EM"),
+ 		},
+ 	},
++	{
++		/* ASUS ROG Xbox Ally X20 (Strix Point, ACP 7.0) */
++		.matches = {
++			DMI_MATCH(DMI_BOARD_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_BOARD_NAME, "RC74XA"),
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Wed, 4 Nov 2026 14:58:01 -0800
+Subject: [PATCH] ASoC: amd: acp: add ACP70 SoundWire machine entry for ASUS
+ RC74XA
+
+commit 88363b2c5f0e8439c486cec6c10617bff7ea8e08 (sound.git for-next).
+
+Reviewed-by: Vijendar Mukunda <Vijendar.Mukunda@amd.com>
+Signed-off-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/amd/acp/amd-acp70-acpi-match.c | 44 ++++++++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/sound/soc/amd/acp/amd-acp70-acpi-match.c b/sound/soc/amd/acp/amd-acp70-acpi-match.c
+index b492cbe7b73e..b1278dad8e20 100644
+--- a/sound/soc/amd/acp/amd-acp70-acpi-match.c
++++ b/sound/soc/amd/acp/amd-acp70-acpi-match.c
+@@ -811,6 +811,45 @@ static const struct snd_soc_acpi_link_adr acp70_tas2783x2_l0u9c_rt712_vb_l1u0[]
+ 	{}
+ };
+ 
++static const struct snd_soc_acpi_adr_device tas2783x2_l0u8b_adr[] = {
++	{
++		.adr = 0x0000380102000001ull,
++		.num_endpoints = 1,
++		.endpoints = &spk_l_endpoint,
++		.name_prefix = "tas2783-1",
++	},
++	{
++		.adr = 0x00003B0102000001ull,
++		.num_endpoints = 1,
++		.endpoints = &spk_r_endpoint,
++		.name_prefix = "tas2783-2",
++	},
++};
++
++static const struct snd_soc_acpi_adr_device rt721_l1u0_jack_dmic_adr[] = {
++	{
++		.adr = 0x000130025D072101ull,
++		.num_endpoints = ARRAY_SIZE(jack_dmic_endpoints),
++		.endpoints = jack_dmic_endpoints,
++		.name_prefix = "rt721",
++	}
++};
++
++/* ASUS ROG Xbox Ally X20 (RC74XA) */
++static const struct snd_soc_acpi_link_adr acp70_tas2783x2_l0u8b_rt721_l1u0[] = {
++	{
++		.mask = BIT(0),
++		.num_adr = ARRAY_SIZE(tas2783x2_l0u8b_adr),
++		.adr_d = tas2783x2_l0u8b_adr,
++	},
++	{
++		.mask = BIT(1),
++		.num_adr = ARRAY_SIZE(rt721_l1u0_jack_dmic_adr),
++		.adr_d = rt721_l1u0_jack_dmic_adr,
++	},
++	{}
++};
++
+ static const struct snd_soc_acpi_endpoint rt721_endpoints[] = {
+ 	{ /* Jack Playback/Capture Endpoint (AIF1) */
+ 		.num = 0,
+@@ -989,6 +1028,11 @@ struct snd_soc_acpi_mach snd_soc_acpi_amd_acp70_sdw_machines[] = {
+ 		.links = acp70_rt721_l1u0_tas2783x2_l1u8b,
+ 		.drv_name = "amd_sdw",
+ 	},
++	{
++		.link_mask = BIT(0) | BIT(1),
++		.links = acp70_tas2783x2_l0u8b_rt721_l1u0,
++		.drv_name = "amd_sdw",
++	},
+ 	{
+ 		.link_mask = BIT(1),
+ 		.links = acp70_rt721_only,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Harry Bit <idleassetsd@gmail.com>
+Date: Sat, 28 Nov 2026 11:42:10 +0800
+Subject: [PATCH] ASoC: es8316: fix MCLK_DIV clearing and 20dB mic boost
+ routing
+
+commit e09a197917f560a354a96f4bac657d3d4c002e21 (sound.git for-next).
+
+Signed-off-by: Harry Bit <idleassetsd@gmail.com>
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/codecs/es8316.c | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/codecs/es8316.c b/sound/soc/codecs/es8316.c
+index 4c33a243c1e1..7bbe1c106913 100644
+--- a/sound/soc/codecs/es8316.c
++++ b/sound/soc/codecs/es8316.c
+@@ -305,6 +305,8 @@ static const struct snd_soc_dapm_route es8316_dapm_routes[] = {
+ 
+ 	{"Differential Mux", "lin1-rin1", "MIC1"},
+ 	{"Differential Mux", "lin2-rin2", "MIC2"},
++	{"Differential Mux", "lin1-rin1 with 20db Boost", "MIC1"},
++	{"Differential Mux", "lin2-rin2 with 20db Boost", "MIC2"},
+ 	{"Line input PGA", NULL, "Differential Mux"},
+ 
+ 	{"Mono ADC", NULL, "ADC Clock"},
+@@ -514,11 +516,10 @@ static int es8316_pcm_hw_params(struct snd_pcm_substream *substream,
+ 		}
+ 	} while (!clk_valid);
+ 
+-	if (clk != es8316->sysclk) {
+-		snd_soc_component_update_bits(component, ES8316_CLKMGR_CLKSW,
+-					      ES8316_CLKMGR_CLKSW_MCLK_DIV,
+-					      ES8316_CLKMGR_CLKSW_MCLK_DIV);
+-	}
++	snd_soc_component_update_bits(component, ES8316_CLKMGR_CLKSW,
++				      ES8316_CLKMGR_CLKSW_MCLK_DIV,
++				      clk != es8316->sysclk ?
++				      ES8316_CLKMGR_CLKSW_MCLK_DIV : 0);
+ 
+ 	lrck_divider = clk / params_rate(params);
+ 	bclk_divider = lrck_divider / 4;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Paul <a.paul@paro-it.de>
+Date: Wed, 9 Dec 2026 21:10:55 +0100
+Subject: [PATCH] ASoC: amd: acp: Add ACP70 ACPI flag override for ASUS Zenbook
+ 14 UM3406GA
+
+commit 84573272fc50263635aa8b8214c44df27dc68960 (sound.git for-next).
+
+Signed-off-by: Andreas Paul <a.paul@paro-it.de>
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/amd/acp-config.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/sound/soc/amd/acp-config.c b/sound/soc/amd/acp-config.c
+index 9daca39fc02c..b0920ba264a0 100644
+--- a/sound/soc/amd/acp-config.c
++++ b/sound/soc/amd/acp-config.c
+@@ -160,6 +160,13 @@ static const struct dmi_system_id acp70_acpi_flag_override_table[] = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "RC74XA"),
+ 		},
+ 	},
++	{
++		/* ASUS Zenbook 14 UM3406GA (ACP 7.2) */
++		.matches = {
++			DMI_MATCH(DMI_BOARD_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Zenbook 14 UM3406GA"),
++		},
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Paul <a.paul@paro-it.de>
+Date: Wed, 9 Dec 2026 21:10:56 +0100
+Subject: [PATCH] ASoC: amd: ps: Ignore _WOV on ASUS Zenbook 14 UM3406GA
+
+commit f2168302ca5f3fc12f8b6ac28ef8251c0fe8569a (sound.git for-next).
+
+Signed-off-by: Andreas Paul <a.paul@paro-it.de>
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/amd/ps/pci-ps.c | 24 +++++++++++++++++++++---
+ 1 file changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/sound/soc/amd/ps/pci-ps.c b/sound/soc/amd/ps/pci-ps.c
+index d0b66df10157..963412664f61 100644
+--- a/sound/soc/amd/ps/pci-ps.c
++++ b/sound/soc/amd/ps/pci-ps.c
+@@ -10,6 +10,7 @@
+ #include <linux/module.h>
+ #include <linux/io.h>
+ #include <linux/delay.h>
++#include <linux/dmi.h>
+ #include <linux/platform_device.h>
+ #include <linux/acpi.h>
+ #include <linux/interrupt.h>
+@@ -409,6 +410,21 @@ static int acp63_machine_register(struct device *dev)
+ 	return 0;
+ }
+ 
++/*
++ * Models whose BIOS returns 0 from _WOV although the PDM microphone is
++ * present and described in ACPI. _WOV is ignored on these.
++ */
++static const struct dmi_system_id acp63_ignore_wov_table[] = {
++	{
++		/* ASUS Zenbook 14 UM3406GA (ACP 7.2) */
++		.matches = {
++			DMI_MATCH(DMI_BOARD_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Zenbook 14 UM3406GA"),
++		},
++	},
++	{}
++};
++
+ static int get_acp63_device_config(struct pci_dev *pci, struct acp63_dev_data *acp_data)
+ {
+ 	struct acpi_device *pdm_dev;
+@@ -437,9 +453,11 @@ static int get_acp63_device_config(struct pci_dev *pci, struct acp63_dev_data *a
+ 		}
+ 
+ 		handle = ACPI_HANDLE(&pci->dev);
+-		ret = acpi_evaluate_integer(handle, "_WOV", NULL, &dmic_status);
+-		if (!ACPI_FAILURE(ret))
+-			wov_en = dmic_status;
++		if (!dmi_check_system(acp63_ignore_wov_table)) {
++			ret = acpi_evaluate_integer(handle, "_WOV", NULL, &dmic_status);
++			if (!ACPI_FAILURE(ret))
++				wov_en = dmic_status;
++		}
+ 	}
+ 
+ 	if (dmic_en && wov_en)

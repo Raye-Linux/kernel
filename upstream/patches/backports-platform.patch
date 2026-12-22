@@ -1538,3 +1538,2499 @@ index 2c4108b4dc6c..7b071bb76053 100644
  	"8BAD",
  	"8C58",
  	"8E41",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jelle van der Waa <jelle@vdwaa.nl>
+Date: Sun, 13 Sep 2026 16:35:17 +0200
+Subject: [PATCH] platform/x86: add Acer battery control driver
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit c72dd9994952eb09442827caecb945474ae3072b upstream.
+
+Reviewed-by: Armin Wolf <W_Armin@gmx.de>
+Signed-off-by: Jelle van der Waa <jelle@vdwaa.nl>
+Tested-by: Mohsen Tahmasebi <moh53n@moh53n.net>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ .../wmi/devices/acer-wmi-battery.rst          |  70 +++
+ drivers/platform/x86/Kconfig                  |  12 +
+ drivers/platform/x86/Makefile                 |   1 +
+ drivers/platform/x86/acer-wmi-battery.c       | 450 ++++++++++++++++++
+ 4 files changed, 533 insertions(+)
+ create mode 100644 Documentation/wmi/devices/acer-wmi-battery.rst
+ create mode 100644 drivers/platform/x86/acer-wmi-battery.c
+
+diff --git a/Documentation/wmi/devices/acer-wmi-battery.rst b/Documentation/wmi/devices/acer-wmi-battery.rst
+new file mode 100644
+index 000000000000..8aa3e1334490
+--- /dev/null
++++ b/Documentation/wmi/devices/acer-wmi-battery.rst
+@@ -0,0 +1,70 @@
++.. SPDX-License-Identifier: GPL-2.0-or-later
++
++====================================================
++Acer WMI Battery interface driver (acer-wmi-battery)
++====================================================
++
++Introduction
++============
++
++Some Acer laptops support setting battery charge control limits and allow a
++user to calibrate their battery.
++
++WMI interface description
++=========================
++
++The WMI interface description can be decoded from the embedded binary MOF (bmof)
++data using the `bmfdec <https://github.com/pali/bmfdec>`_ utility:
++
++::
++
++  [WMI, Dynamic, Provider("WmiProv"), Locale("MS\\0x409"), Description("Class used to control smart battery, Version 2.88"), guid("{79772EC5-04B1-4bfd-843C-61E7F77B6CC9}")]
++  class BatteryControl {
++    [key, read] string InstanceName;
++    [read] boolean Active;
++
++    [WmiMethodId(19), Implemented, read, write, Description("Get battery Information Interface.")] void GetBattInfoInterface([in] uint32 uBatteryInfoIndex, [in] uint32 uBatteryNo, [out] uint32 uReturn);
++    [WmiMethodId(20), Implemented, read, write, Description("Get Battery Health Control Status.")] void GetBatteryHealthControlStatus([in] uint8 uBatteryNo, [in] uint8 uFunctionQuery, [in] uint8 uReserved[2], [out] uint8 uFunctionList, [out] uint8 uReturn[2], [out] uint8 uFunctionStatus[5]);
++    [WmiMethodId(21), Implemented, read, write, Description("Set Battery Health Control.")] void SetBatteryHealthControl([in] uint8 uBatteryNo, [in] uint8 uFunctionMask, [in] uint8 uFunctionStatus, [in] uint8 uReservedIn[5], [out] uint16 uReturn, [out] uint16 uReservedOut);
++    [WmiMethodId(22), Implemented, read, write, Description("Get Battery Function Data.")] void GetBatteryFunctionData([in] uint8 uFunctionMask, [in] uint8 uReservedIn[3], [out] uint8 uReturnCode[2], [out] uint8 uBACStartTime[2], [out] uint8 uBACStopTime[2], [out] uint8 uBACStatus, [out] uint8 uReservedOut[9]);
++    [WmiMethodId(23), Implemented, read, write, Description("Set Battery Function Data.")] void SetBatteryFunctionData([in] uint8 uFunctionMask, [in] uint8 uBACSwitch, [in] uint8 uReservedIn[6], [out] uint16 uReturnCode, [out] uint8 uReservedOut[2]);
++  };
++
++For all methods the ``uBatteryNo`` is always ``0x1``, there are no known Acer
++laptop models with two batteries.
++
++WMI method GetBatteryInfoInterface()
++------------------------------------
++
++Returns additional battery information, the data seems to be based on the
++"Smart Battery Data Specification". The only known value for
++``uBatteryInfoIndex`` is ``0x8``, the battery temperature.
++
++WMI method GetBatteryHealthControlStatus()
++------------------------------------------
++
++This interface does not exist on all Acer laptops, it returns whether battery
++charge limiting or calibration mode is enabled.
++
++When calling this method, ``uFunctionList`` is a bitmask with known values:
++
+++--------------------+------------------------------------+
++| Value              | Description                        |
+++====================+====================================+
++| 0x01               | Health mode supported              |
+++--------------------+------------------------------------+
++| 0x02               | Calibration mode supported         |
+++--------------------+------------------------------------+
++
++``uFunctionStatus`` is a 5 byte array known elements are ``0`` for health mode
++and ``1`` for calibration mode. A non-zero value means the mode is enabled.
++
++WMI method SetBatteryHealthControl()
++------------------------------------
++
++This interface does not exist on all Acer laptops, it enables battery
++charge limiting or battery calibration.
++
++The argument ``uFunctionMask`` is known to accept either ``0x01`` for setting
++health mode or ``0x02`` for calibration mode; other values are unknown.
++``uFunctionStatus`` is an uint8 value, a non-zero value enables the given mode.
+diff --git a/drivers/platform/x86/Kconfig b/drivers/platform/x86/Kconfig
+index 957034f39e4e..45f15f93afa7 100644
+--- a/drivers/platform/x86/Kconfig
++++ b/drivers/platform/x86/Kconfig
+@@ -189,6 +189,18 @@ config ACER_WMI
+ 	  If you have an ACPI-WMI compatible Acer/ Wistron laptop, say Y or M
+ 	  here.
+ 
++config ACER_WMI_BATTERY
++	tristate "Acer WMI Battery"
++	depends on ACPI_WMI
++	depends on ACPI_BATTERY
++	depends on DMI
++	help
++	  This is a driver for Acer laptops with battery health control. It
++	  adds charge limit control and battery temperature reporting.
++
++	  If you have an ACPI-WMI Battery compatible Acer laptop, say Y or M
++	  here.
++
+ source "drivers/platform/x86/amd/Kconfig"
+ 
+ config ADV_SWBUTTON
+diff --git a/drivers/platform/x86/Makefile b/drivers/platform/x86/Makefile
+index 872ac3842391..a877acd937cd 100644
+--- a/drivers/platform/x86/Makefile
++++ b/drivers/platform/x86/Makefile
+@@ -20,6 +20,7 @@ obj-$(CONFIG_BITLAND_MIFS_WMI)		+= bitland-mifs-wmi.o
+ obj-$(CONFIG_ACERHDF)		+= acerhdf.o
+ obj-$(CONFIG_ACER_WIRELESS)	+= acer-wireless.o
+ obj-$(CONFIG_ACER_WMI)		+= acer-wmi.o
++obj-$(CONFIG_ACER_WMI_BATTERY)	+= acer-wmi-battery.o
+ 
+ # AMD
+ obj-y				+= amd/
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+new file mode 100644
+index 000000000000..10a34d4ab058
+--- /dev/null
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -0,0 +1,450 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * acer-wmi-battery.c: Acer battery health control driver
++ *
++ * This is a driver for the WMI battery health control interface found
++ * on some Acer laptops.  This interface allows to enable/disable a
++ * battery charge limit ("health mode") and exposes the battery temperature.
++ *
++ * Based on acer-wmi-battery https://github.com/frederik-h/acer-wmi-battery/
++ *
++ * Copyright (C) 2022-2025  Frederik Harwath <frederik@harwath.name>
++ */
++
++#include <linux/acpi.h>
++#include <linux/array_size.h>
++#include <linux/bits.h>
++#include <linux/byteorder/generic.h>
++#include <linux/cleanup.h>
++#include <linux/compiler_attributes.h>
++#include <linux/dmi.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/limits.h>
++#include <linux/module.h>
++#include <linux/power_supply.h>
++#include <linux/slab.h>
++#include <linux/types.h>
++#include <linux/units.h>
++#include <linux/wmi.h>
++
++#include <acpi/battery.h>
++
++#define DRIVER_NAME	"acer-wmi-battery"
++
++#define ACER_BATTERY_GUID "79772EC5-04B1-4BFD-843C-61E7F77B6CC9"
++
++/*
++ * The Acer OEM software seems to always use this battery index,
++ * so we emulate this behaviour to not confuse the underlying firmware.
++ *
++ * However this also means that we only fully support devices with a
++ * single battery for now.
++ */
++#define ACER_BATTERY_INDEX	0x1
++
++static bool force;
++module_param_unsafe(force, bool, 0);
++MODULE_PARM_DESC(force, "Enable health mode control without checking for supported devices\n");
++
++struct get_battery_health_control_status_input {
++	u8 battery_no;
++	u8 function_query;
++	u8 reserved[2];
++} __packed;
++
++struct get_battery_health_control_status_output {
++	u8 function_list;
++	u8 ret[2];
++	u8 function_status[5];
++} __packed;
++
++struct set_battery_health_control_input {
++	u8 battery_no;
++	u8 function_mask;
++	u8 function_status;
++	u8 reserved_in[5];
++} __packed;
++
++struct set_battery_health_control_output {
++	__le16 ret;
++	__le16 reserved_out;
++} __packed;
++
++enum battery_mode {
++	HEALTH_MODE = 1,
++	CALIBRATION_MODE = 2,
++};
++
++struct acer_wmi_battery_data {
++	struct acpi_battery_hook hook;
++	struct wmi_device *wdev;
++	const struct power_supply_ext *battery_ext;
++};
++
++static bool health_mode __ro_after_init;
++
++static int acer_wmi_battery_get_information(struct acer_wmi_battery_data *data,
++					    u32 index, u32 battery, u32 *result)
++{
++	u32 args[2] = { index, battery };
++	struct wmi_buffer input = { .length = sizeof(args), .data = args };
++	struct wmi_buffer output;
++	int ret;
++
++	ret = wmidev_invoke_method(data->wdev, 0, 19, &input, &output, sizeof(*result));
++	if (ret)
++		return ret;
++
++	*result = le32_to_cpup((__le32 *)output.data);
++
++	kfree(output.data);
++
++	return 0;
++}
++
++static int acer_wmi_battery_get_health_control_status(struct acer_wmi_battery_data *data,
++						      bool *health_mode)
++{
++	/*
++	 * Acer Care Center seems to always call the WMI method
++	 * with fixed parameters. This yields information about
++	 * the availability and state of both health and
++	 * calibration mode. The modes probably apply to
++	 * all batteries of the system.
++	 */
++	struct get_battery_health_control_status_input args = {
++		.battery_no = ACER_BATTERY_INDEX,
++		.function_query = 0x1,
++		.reserved = { 0x0, 0x0 },
++	};
++	struct wmi_buffer input = { .length = sizeof(args), .data = &args };
++	struct wmi_buffer output;
++	int ret;
++
++	ret = wmidev_invoke_method(data->wdev, 0, 20, &input, &output,
++				   sizeof(struct get_battery_health_control_status_output));
++	if (ret)
++		return ret;
++
++	struct get_battery_health_control_status_output *status_output __free(kfree) = output.data;
++
++	if (!(status_output->function_list & HEALTH_MODE))
++		return -EINVAL;
++
++	*health_mode = status_output->function_status[0] > 0;
++
++	return 0;
++}
++
++static int acer_wmi_battery_set_health_control(struct acer_wmi_battery_data *data,
++					       u8 function, bool function_status)
++{
++	struct set_battery_health_control_input args = {
++		.battery_no = ACER_BATTERY_INDEX,
++		.function_mask = function,
++		.function_status = function_status ? 1 : 0,
++		.reserved_in = { 0x0, 0x0, 0x0, 0x0, 0x0 },
++	};
++	struct wmi_buffer input = { .length = sizeof(args), .data = &args };
++	struct wmi_buffer output;
++	int ret;
++
++	ret = wmidev_invoke_method(data->wdev, 0, 21, &input, &output,
++				   sizeof(struct set_battery_health_control_output));
++	if (ret)
++		return ret;
++
++	struct set_battery_health_control_output *status_output __free(kfree) = output.data;
++	if (le16_to_cpu(status_output->ret) != 0)
++		return -EIO;
++
++	return 0;
++}
++
++static int acer_battery_ext_property_get(struct power_supply *psy,
++					 const struct power_supply_ext *ext,
++					 void *ext_data,
++					 enum power_supply_property psp,
++					 union power_supply_propval *val)
++{
++	struct acer_wmi_battery_data *data = ext_data;
++	bool health_mode;
++	u32 value;
++	int ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_CHARGE_TYPES:
++		ret = acer_wmi_battery_get_health_control_status(data, &health_mode);
++		if (ret)
++			return ret;
++
++		val->intval = health_mode ? POWER_SUPPLY_CHARGE_TYPE_LONGLIFE
++					  : POWER_SUPPLY_CHARGE_TYPE_STANDARD;
++		break;
++	case POWER_SUPPLY_PROP_TEMP:
++		ret = acer_wmi_battery_get_information(data, 0x8, ACER_BATTERY_INDEX, &value);
++		if (ret)
++			return ret;
++
++		if (value > U16_MAX)
++			return -ERANGE;
++
++		val->intval = value + ABSOLUTE_ZERO_MILLICELSIUS / MILLIDEGREE_PER_DECIDEGREE;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static int acer_battery_ext_property_set(struct power_supply *psy,
++					 const struct power_supply_ext *ext,
++					 void *ext_data,
++					 enum power_supply_property psp,
++					 const union power_supply_propval *val)
++{
++	struct acer_wmi_battery_data *data = ext_data;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_CHARGE_TYPES:
++		return acer_wmi_battery_set_health_control(data, HEALTH_MODE,
++				val->intval == POWER_SUPPLY_CHARGE_TYPE_LONGLIFE);
++	default:
++		return -EINVAL;
++	}
++}
++
++static int acer_battery_ext_property_is_writeable(struct power_supply *psy,
++						  const struct power_supply_ext *ext,
++						  void *ext_data,
++						  enum power_supply_property psp)
++{
++	switch (psp) {
++	case POWER_SUPPLY_PROP_CHARGE_TYPES:
++		return true;
++	default:
++		return false;
++	}
++}
++
++static const enum power_supply_property acer_battery_properties_v1[] = {
++	POWER_SUPPLY_PROP_TEMP,
++};
++
++static const enum power_supply_property acer_battery_properties_v2[] = {
++	POWER_SUPPLY_PROP_TEMP,
++	POWER_SUPPLY_PROP_CHARGE_TYPES,
++};
++
++static const struct power_supply_ext acer_wmi_battery_extension_v1 = {
++	.name			= DRIVER_NAME,
++	.properties		= acer_battery_properties_v1,
++	.num_properties		= ARRAY_SIZE(acer_battery_properties_v1),
++	.get_property		= acer_battery_ext_property_get,
++};
++
++static const struct power_supply_ext acer_wmi_battery_extension_v2 = {
++	.name			= DRIVER_NAME,
++	.properties		= acer_battery_properties_v2,
++	.num_properties		= ARRAY_SIZE(acer_battery_properties_v2),
++	.charge_types           = BIT(POWER_SUPPLY_CHARGE_TYPE_STANDARD) |
++				  BIT(POWER_SUPPLY_CHARGE_TYPE_LONGLIFE),
++	.get_property		= acer_battery_ext_property_get,
++	.set_property		= acer_battery_ext_property_set,
++	.property_is_writeable	= acer_battery_ext_property_is_writeable,
++};
++
++static int acer_battery_add(struct power_supply *battery, struct acpi_battery_hook *hook)
++{
++	struct acer_wmi_battery_data *data = container_of(hook, struct acer_wmi_battery_data, hook);
++
++	return power_supply_register_extension(battery, data->battery_ext,
++					       &data->wdev->dev, data);
++}
++
++static int acer_battery_remove(struct power_supply *battery, struct acpi_battery_hook *hook)
++{
++	struct acer_wmi_battery_data *data = container_of(hook, struct acer_wmi_battery_data, hook);
++
++	power_supply_unregister_extension(battery, data->battery_ext);
++
++	return 0;
++}
++
++static int acer_wmi_battery_probe(struct wmi_device *wdev, const void *context)
++{
++	struct acer_wmi_battery_data *data;
++
++	data = devm_kzalloc(&wdev->dev, sizeof(*data), GFP_KERNEL);
++	if (!data)
++		return -ENOMEM;
++
++	dev_set_drvdata(&wdev->dev, data);
++	data->wdev = wdev;
++	data->battery_ext = health_mode ? &acer_wmi_battery_extension_v2
++					: &acer_wmi_battery_extension_v1;
++	data->hook.name = "Acer Battery Extension";
++	data->hook.add_battery = acer_battery_add;
++	data->hook.remove_battery = acer_battery_remove;
++
++	return devm_battery_hook_register(&data->wdev->dev, &data->hook);
++}
++
++static const struct wmi_device_id acer_wmi_battery_id_table[] = {
++	{ ACER_BATTERY_GUID, NULL },
++	{ }
++};
++MODULE_DEVICE_TABLE(wmi, acer_wmi_battery_id_table);
++
++static struct wmi_driver acer_wmi_battery_driver = {
++	.driver = {
++		.name = DRIVER_NAME,
++		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
++	},
++	.id_table = acer_wmi_battery_id_table,
++	.probe = acer_wmi_battery_probe,
++	.no_singleton = true,
++};
++
++static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initconst = {
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-510P"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-24PT"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-44P"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-58G"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-59"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-59"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A715-42G"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro ANV15-51"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN515-57"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN515-58"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PHN16-71"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SF314-34"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SF314-43"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFE16-44"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFG16-72"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFX14-71G"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFX16-61G"),
++		},
++	},
++	{}
++};
++
++static int __init acer_wmi_battery_module_init(void)
++{
++	if (dmi_check_system(acer_wmi_battery_health_mode_table) || force)
++		health_mode = true;
++	else
++		health_mode = false;
++
++	return wmi_driver_register(&acer_wmi_battery_driver);
++}
++
++static void __exit acer_wmi_battery_module_exit(void)
++{
++	wmi_driver_unregister(&acer_wmi_battery_driver);
++}
++
++module_init(acer_wmi_battery_module_init);
++module_exit(acer_wmi_battery_module_exit);
++
++MODULE_AUTHOR("Frederik Harwath <frederik@harwath.name>");
++MODULE_AUTHOR("Jelle van der Waa <jelle@vdwaa.nl>");
++MODULE_DESCRIPTION("Acer battery health control WMI driver");
++MODULE_LICENSE("GPL");
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xiuqi Xu <cagedbird043@gmail.com>
+Date: Mon, 23 Nov 2026 15:51:57 +0800
+Subject: [PATCH] ACPI: resource: Do IRQ override on MECHREVO GM6XG0X
+
+commit 78abd53eeb28aa7fbef548bc74fc64bd7568a08e upstream.
+
+Signed-off-by: Xiuqi Xu <cagedbird043@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/resource.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/acpi/resource.c b/drivers/acpi/resource.c
+index 56df4599d360..144173f2c272 100644
+--- a/drivers/acpi/resource.c
++++ b/drivers/acpi/resource.c
+@@ -553,6 +553,12 @@ static const struct dmi_system_id irq1_edge_low_force_override[] = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GM7XG0M"),
+ 		},
+ 	},
++	{
++		/* MECHREVO Jiaolong16S Series GM6XG0X */
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "GM6XG0X"),
++		},
++	},
+ 	{
+ 		/* XMG APEX 17 (M23) */
+ 		.matches = {
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kagaminehaku <blomaway@gmail.com>
+Date: Thu, 3 Dec 2026 19:36:07 +0700
+Subject: [PATCH] ACPI: resource: Add IRQ1 override quirk for MECHREVO
+ Jiaolong15 GM5RGEE
+
+commit b167597f38d5df7a39851a6a0208245995ea38b1 upstream.
+
+Signed-off-by: kagaminehaku <blomaway@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/resource.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/acpi/resource.c b/drivers/acpi/resource.c
+index 144173f2c272..882e9bbf8865 100644
+--- a/drivers/acpi/resource.c
++++ b/drivers/acpi/resource.c
+@@ -646,6 +646,13 @@ static const struct dmi_system_id irq1_edge_low_force_override[] = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GM5RGEE0016COM"),
+ 		},
+ 	},
++	{
++		/* MECHREVO Jiaolong15 Series GM5RGEE */
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "MECHREVO"),
++			DMI_MATCH(DMI_BOARD_NAME, "GM5RGEE"),
++		},
++	},
+ 	{
+ 		/* Lunnen Ground 15 / AMD Ryzen 5 5500U */
+ 		.matches = {
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Munique Feitoza <muniquefeitoz4@gmail.com>
+Date: Fri, 30 Oct 2026 16:31:28 -0300
+Subject: [PATCH] ACPI: processor: idle: Add DMI quirk for HA0QING A520
+
+commit e9f6df5fa9f93f83e2e2ce6c571658766c1a720a upstream.
+
+Signed-off-by: Munique Feitoza <muniquefeitoz4@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/processor_idle.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/acpi/processor_idle.c b/drivers/acpi/processor_idle.c
+index fd72849d3974..dbd4a29de118 100644
+--- a/drivers/acpi/processor_idle.c
++++ b/drivers/acpi/processor_idle.c
+@@ -105,6 +105,10 @@ static const struct dmi_system_id processor_power_dmi_table[] = {
+ 	  DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK Computer Inc."),
+ 	  DMI_MATCH(DMI_PRODUCT_NAME,"L8400B series Notebook PC")},
+ 	 (void *)1},
++	{ set_max_cstate, "HA0QING A520", {
++	  DMI_MATCH(DMI_BOARD_VENDOR, "HA0QING"),
++	  DMI_MATCH(DMI_BOARD_NAME, "A520") },
++	 (void *)1},
+ 	{},
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Amir Sabbaghi <asaba90@gmail.com>
+Date: Sat, 7 Nov 2026 20:15:53 +0000
+Subject: [PATCH] ACPI: EC: Add quirk for Lenovo Yoga S740-14IIL
+
+commit f54bfaecfab51f2c0dbe676ab50efc287b4b2fa6 upstream.
+
+Signed-off-by: Amir Sabbaghi <asaba90@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ec.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/drivers/acpi/ec.c b/drivers/acpi/ec.c
+index a89f10256dbb..7c0643d5d5d3 100644
+--- a/drivers/acpi/ec.c
++++ b/drivers/acpi/ec.c
+@@ -2007,6 +2007,16 @@ static const struct dmi_system_id ec_dmi_table[] __initconst = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "HP 250 G7 Notebook PC"),
+ 		},
+ 	},
++	{
++		/*
++		 * Lenovo Yoga S740-14IIL
++		 */
++		.callback = ec_honor_dsdt_gpe,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
++			DMI_MATCH(DMI_PRODUCT_VERSION, "Lenovo Yoga S740-14IIL"),
++		},
++	},
+ 	{
+ 		/*
+ 		 * Samsung hardware
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Abhishek Tamboli <abhishektamboli9@gmail.com>
+Date: Thu, 10 Dec 2026 09:04:26 +0530
+Subject: [PATCH] ACPI: EC: Add quirk for Lenovo 82C5
+
+commit fdbe670413b19dd947c5b736a8eddb9296adaea8 upstream.
+
+Tested-by: Martin Galdeano <ing.martingaldeano@gmail.com>
+Signed-off-by: Abhishek Tamboli <abhishektamboli9@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ec.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/acpi/ec.c b/drivers/acpi/ec.c
+index 7c0643d5d5d3..aab4c88d68cb 100644
+--- a/drivers/acpi/ec.c
++++ b/drivers/acpi/ec.c
+@@ -2017,6 +2017,17 @@ static const struct dmi_system_id ec_dmi_table[] __initconst = {
+ 			DMI_MATCH(DMI_PRODUCT_VERSION, "Lenovo Yoga S740-14IIL"),
+ 		},
+ 	},
++	{
++		/*
++		 * Lenovo V15-IIL (82C5)
++		 * https://bugzilla.kernel.org/show_bug.cgi?id=222331
++		 */
++		.callback = ec_honor_dsdt_gpe,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "82C5"),
++		},
++	},
+ 	{
+ 		/*
+ 		 * Samsung hardware
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Abhishek Tamboli <abhishektamboli9@gmail.com>
+Date: Thu, 10 Dec 2026 09:33:11 +0530
+Subject: [PATCH] ACPI: EC: Add quirk for HP Pavilion Gaming 15-dk0xxx
+
+commit fce42ad0f3274c7d8e335b3973b37538c685e40e upstream.
+
+Signed-off-by: Abhishek Tamboli <abhishektamboli9@gmail.com>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ec.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/acpi/ec.c b/drivers/acpi/ec.c
+index aab4c88d68cb..dcb0276e6d10 100644
+--- a/drivers/acpi/ec.c
++++ b/drivers/acpi/ec.c
+@@ -1997,6 +1997,17 @@ static const struct dmi_system_id ec_dmi_table[] __initconst = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "HP Pavilion Gaming Laptop 15-dk1xxx"),
+ 		},
+ 	},
++	{
++		/*
++		 * HP Pavilion Gaming Laptop 15-dk0xxx
++		 * https://bugzilla.kernel.org/show_bug.cgi?id=222408
++		 */
++		.callback = ec_honor_dsdt_gpe,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "HP"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "HP Pavilion Gaming Laptop 15-dk0xxx"),
++		},
++	},
+ 	{
+ 		/*
+ 		 * HP 250 G7 Notebook PC
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabriel Monteiro de Souza <gabrieldesouza@usp.br>
+Date: Sat, 12 Dec 2026 11:20:45 -0300
+Subject: [PATCH] ACPI: EC: Honor DSDT GPE on Lenovo Ice Lake (*IIL*) laptops
+
+commit 464349a58944c0194f2a6a17e4d30b8a983ea97e upstream.
+
+Signed-off-by: Gabriel Monteiro de Souza <gabrieldesouza@usp.br>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ec.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/acpi/ec.c b/drivers/acpi/ec.c
+index dcb0276e6d10..8dc1093ea0ab 100644
+--- a/drivers/acpi/ec.c
++++ b/drivers/acpi/ec.c
+@@ -2020,12 +2020,13 @@ static const struct dmi_system_id ec_dmi_table[] __initconst = {
+ 	},
+ 	{
+ 		/*
+-		 * Lenovo Yoga S740-14IIL
++		 * Lenovo Intel Ice Lake (*IIL*) laptops with broken ECDT GPE
++		 * https://bugzilla.kernel.org/show_bug.cgi?id=207749
+ 		 */
+ 		.callback = ec_honor_dsdt_gpe,
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
+-			DMI_MATCH(DMI_PRODUCT_VERSION, "Lenovo Yoga S740-14IIL"),
++			DMI_MATCH(DMI_PRODUCT_VERSION, "IIL"),
+ 		},
+ 	},
+ 	{
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hugo Sales <hugo@hsal.es>
+Date: Sat, 31 Oct 2026 21:19:37 +0000
+Subject: [PATCH] ACPI: AC: Rename thinkpad_e530_quirk() to ac_sleep_quirk()
+
+commit b618c46bcd5642c4ec9bb23456a270759369e03d upstream.
+
+Signed-off-by: Hugo Sales <hugo@hsal.es>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ac.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/acpi/ac.c b/drivers/acpi/ac.c
+index f19d6dd43473..1cd7482bc024 100644
+--- a/drivers/acpi/ac.c
++++ b/drivers/acpi/ac.c
+@@ -158,7 +158,7 @@ static int acpi_ac_battery_notify(struct notifier_block *nb,
+ 	return NOTIFY_OK;
+ }
+ 
+-static int __init thinkpad_e530_quirk(const struct dmi_system_id *d)
++static int __init ac_sleep_quirk(const struct dmi_system_id *d)
+ {
+ 	ac_sleep_before_get_state_ms = 1000;
+ 	return 0;
+@@ -181,7 +181,7 @@ static const struct dmi_system_id ac_dmi_table[]  __initconst = {
+ 	},
+ 	{
+ 		/* Lenovo Thinkpad e530, see comment in acpi_ac_notify() */
+-		.callback = thinkpad_e530_quirk,
++		.callback = ac_sleep_quirk,
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "32597CG"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hugo Sales <hugo@hsal.es>
+Date: Sat, 31 Oct 2026 21:19:38 +0000
+Subject: [PATCH] ACPI: AC: Add sleep quirk for ASUS ROG Flow X13 GV301Q
+
+commit 7fba2737bb4dc3fab62e5d911f0f75f0551bd78d upstream.
+
+Signed-off-by: Hugo Sales <hugo@hsal.es>
+Signed-off-by: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+---
+ drivers/acpi/ac.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/drivers/acpi/ac.c b/drivers/acpi/ac.c
+index 1cd7482bc024..b014028555de 100644
+--- a/drivers/acpi/ac.c
++++ b/drivers/acpi/ac.c
+@@ -172,6 +172,18 @@ static int __init ac_only_quirk(const struct dmi_system_id *d)
+ 
+ /* Please keep this list alphabetically sorted */
+ static const struct dmi_system_id ac_dmi_table[]  __initconst = {
++	{
++		/*
++		 * ASUS ROG Flow X13 GV301Q notifies AC on a plug-in about 400ms
++		 * before _PSR reports it online. Seen on the GV301QH, and the
++		 * GV301QE runs the same EC handler
++		 */
++		.callback = ac_sleep_quirk,
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "ASUSTeK COMPUTER INC."),
++			DMI_MATCH(DMI_PRODUCT_NAME, "ROG Flow X13 GV301Q"),
++		},
++	},
+ 	{
+ 		/* Kodlix GK45 returning incorrect state */
+ 		.callback = ac_only_quirk,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Slava Birin <slavabirin1@yandex.ru>
+Date: Tue, 8 Dec 2026 11:14:40 +0300
+Subject: [PATCH] platform/asus: asus-wmi: Restore mic-mute LED state after
+ resume
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit fbc7ae0c8d007432dd51672458d489334b26e237 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Slava Birin <slavabirin1@yandex.ru>
+Reviewed-by: Denis Benato <denis.benato@linux.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-wmi.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/asus-wmi.c b/drivers/platform/x86/asus-wmi.c
+index 53d694bffc61..a8aea86d350a 100644
+--- a/drivers/platform/x86/asus-wmi.c
++++ b/drivers/platform/x86/asus-wmi.c
+@@ -2199,6 +2199,7 @@ static int asus_wmi_led_init(struct asus_wmi *asus)
+ 		asus->micmute_led.max_brightness = 1;
+ 		asus->micmute_led.brightness_set_blocking = micmute_led_set;
+ 		asus->micmute_led.default_trigger = "audio-micmute";
++		asus->micmute_led.flags = LED_CORE_SUSPENDRESUME;
+ 
+ 		rv = led_classdev_register(&asus->platform_device->dev,
+ 						&asus->micmute_led);
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jelle van der Waa <jelle@vdwaa.nl>
+Date: Sat, 12 Dec 2026 21:35:07 +0100
+Subject: [PATCH] platform/x86: acer-wmi-battery: Drop newline from force
+ parameter description
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit bae95ec0299f362e5bcf7a218290c74d63766aaf (platform-drivers-x86.git for-next).
+
+Signed-off-by: Jelle van der Waa <jelle@vdwaa.nl>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi-battery.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+index 10a34d4ab058..6bee7b2b3203 100644
+--- a/drivers/platform/x86/acer-wmi-battery.c
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -45,7 +45,7 @@
+ 
+ static bool force;
+ module_param_unsafe(force, bool, 0);
+-MODULE_PARM_DESC(force, "Enable health mode control without checking for supported devices\n");
++MODULE_PARM_DESC(force, "Enable health mode control without checking for supported devices");
+ 
+ struct get_battery_health_control_status_input {
+ 	u8 battery_no;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jelle van der Waa <jelle@vdwaa.nl>
+Date: Sat, 12 Dec 2026 21:08:58 +0100
+Subject: [PATCH] platform/x86: acer-wmi-battery: Remove duplicate DMI entries
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 61b48c7011a961fbce1cfc75cef7ac7a77a2b6a0 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Jelle van der Waa <jelle@vdwaa.nl>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi-battery.c | 12 ------------
+ 1 file changed, 12 deletions(-)
+
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+index 6bee7b2b3203..78d3374ac95a 100644
+--- a/drivers/platform/x86/acer-wmi-battery.c
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -339,12 +339,6 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-59"),
+ 		},
+ 	},
+-	{
+-		.matches = {
+-			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-59"),
+-		},
+-	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+@@ -375,12 +369,6 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
+ 		},
+ 	},
+-	{
+-		.matches = {
+-			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
+-		},
+-	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fedor Rodichev <fedorrodicev@gmail.com>
+Date: Sat, 12 Dec 2026 21:23:23 +0300
+Subject: [PATCH] platform/asus: asus-armoury: add power limits quirk for
+ FX707VV
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit a6cdcfdad151a2ac34b81c68922727e06071f033 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Fedor Rodichev <fedorrodicev@gmail.com>
+Reviewed-by: Denis Benato <denis.benato@linux.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index 2666181a1a5e..e035e72dc3e1 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1239,6 +1239,33 @@ static const struct dmi_system_id power_limits[] = {
+ 			},
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "FX707VV"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 28,
++				.ppt_pl1_spl_def = 115,
++				.ppt_pl1_spl_max = 135,
++				.ppt_pl2_sppt_min = 28,
++				.ppt_pl2_sppt_max = 135,
++				.nv_dynamic_boost_min = 5,
++				.nv_dynamic_boost_max = 25,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++			},
++			.dc_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 25,
++				.ppt_pl1_spl_max = 45,
++				.ppt_pl2_sppt_min = 35,
++				.ppt_pl2_sppt_max = 60,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++			},
++			.requires_fan_curve = true,
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GA402NV"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David William Richmond Davies-Jones <david@exultantmonkey.co.uk>
+Date: Sun, 22 Nov 2026 23:43:50 +0000
+Subject: [PATCH] platform/x86: hp-wmi: Allow boards to skip the power limit
+ refresh
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 5850637bc95938e8b04dc3e85f26d1c868571316 (platform-drivers-x86.git for-next).
+
+Signed-off-by: David William Richmond Davies-Jones <david@exultantmonkey.co.uk>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 7b071bb76053..063e6bd295af 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -151,6 +151,12 @@ struct hp_wmi_fan_profile_params {
+ struct hp_wmi_board_params {
+ 	const struct thermal_profile_params *thermal_profile;
+ 	const struct hp_wmi_fan_profile_params *fan_profile;
++	/*
++	 * Set when SET_POWER_LIMITS applies HP_POWER_LIMIT_DEFAULT as a literal
++	 * 0 W CPU limit instead of restoring the defaults, so the power limits
++	 * must not be refreshed on power source changes.
++	 */
++	bool no_power_limit_reset;
+ };
+ 
+ static int hp_wmi_get_fan_speed_victus_s(int fan);
+@@ -2379,7 +2385,8 @@ static int victus_s_powersource_event(struct notifier_block *nb,
+ 	 * Seen on HP 16-s1034nf (board 8C9C) with F.11 and F.13 BIOS versions.
+ 	 */
+ 
+-	if (actual_profile == PLATFORM_PROFILE_PERFORMANCE) {
++	if (actual_profile == PLATFORM_PROFILE_PERFORMANCE &&
++	    !active_board_params->no_power_limit_reset) {
+ 		pr_debug("Triggering CPU PL1/PL2 actualization\n");
+ 		err = victus_s_set_cpu_pl1_pl2(HP_POWER_LIMIT_DEFAULT,
+ 					       HP_POWER_LIMIT_DEFAULT);
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David William Richmond Davies-Jones <david@exultantmonkey.co.uk>
+Date: Sun, 22 Nov 2026 23:43:51 +0000
+Subject: [PATCH] platform/x86: hp-wmi: Move OMEN 15-en1xxx (board 88D2) to
+ feature board list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit eb328b02c5868b071183959fb64555e25a358405 (platform-drivers-x86.git for-next).
+
+Signed-off-by: David William Richmond Davies-Jones <david@exultantmonkey.co.uk>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 063e6bd295af..3d0d4c19ad99 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -181,6 +181,12 @@ static const struct hp_wmi_board_params omen_v1_legacy_board_params = {
+ 	.fan_profile		= &victus_s_fan_profile_params,
+ };
+ 
++static const struct hp_wmi_board_params omen_v1_legacy_no_pl_reset_board_params = {
++	.thermal_profile	= &omen_v1_legacy_thermal_params,
++	.fan_profile		= &victus_s_fan_profile_params,
++	.no_power_limit_reset	= true,
++};
++
+ static const struct hp_wmi_board_params omen_v1_no_ec_board_params = {
+ 	.thermal_profile	= &omen_v1_no_ec_thermal_params,
+ 	.fan_profile		= &victus_s_fan_profile_params,
+@@ -211,7 +217,7 @@ static const char * const omen_thermal_profile_boards[] = {
+ 	"8600", "8601", "8602", "8603", "8604", "8605", "8606", "8607", "860A",
+ 	"8746", "8747", "8748", "8749", "874A", "8786", "8787", "8788", "878A",
+ 	"878B", "878C", "87B5",
+-	"886B", "886C", "88C8", "88CB", "88D1", "88D2", "88F4", "88F5", "88F6",
++	"886B", "886C", "88C8", "88CB", "88D1", "88F4", "88F5", "88F6",
+ 	"88F7", "88FD", "88FE", "88FF",
+ 	"8900", "8901", "8902", "8912", "8917", "8918", "8949", "894A", "89EB",
+ 	"8A15", "8A17", "8A18", "8A42", "8A43",
+@@ -248,6 +254,10 @@ static const char * const victus_thermal_profile_boards[] = {
+ 
+ /* DMI board-specific feature data for Omen and Victus laptops. */
+ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "88D2") },
++		.driver_data = (void *)&omen_v1_legacy_no_pl_reset_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8902") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Melikidze <mezigore@gmail.com>
+Date: Sat, 12 Dec 2026 13:55:13 +0000
+Subject: [PATCH] platform/x86: acer-wmi-battery: Enable health mode on
+ Predator PA08-I51
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 39575ba6de87f7781a31c797f68e36f3a0cea0b0 (platform-drivers-x86.git for-next).
+
+Signed-off-by: David Melikidze <mezigore@gmail.com>
+Reviewed-by: Jelle van der Waa <jelle@vdwaa.nl>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi-battery.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+index 78d3374ac95a..435d6a64e87a 100644
+--- a/drivers/platform/x86/acer-wmi-battery.c
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -369,6 +369,12 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PA08-I51"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Seyed Mohammad Mahdi Hosseini <i@smmh.dev>
+Date: Fri, 16 Oct 2026 00:10:54 +0200
+Subject: [PATCH] platform/x86: asus-nb-wmi: Ignore unknown event 0xE5
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 9c93ef470d296eaa108af47800919083e7313e7f (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Seyed Mohammad Mahdi Hosseini <i@smmh.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-nb-wmi.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/asus-nb-wmi.c b/drivers/platform/x86/asus-nb-wmi.c
+index 2d29530564dd..c17235a5873e 100644
+--- a/drivers/platform/x86/asus-nb-wmi.c
++++ b/drivers/platform/x86/asus-nb-wmi.c
+@@ -685,6 +685,7 @@ static const struct key_entry asus_nb_wmi_keymap[] = {
+ 	{ KE_KEY, 0xCB, { KEY_F14 } }, /* Fn+noise-cancel */
+ 	{ KE_IGNORE, 0xC6, },  /* Ambient Light Sensor notification */
+ 	{ KE_IGNORE, 0xCF, },	/* AC mode */
++	{ KE_IGNORE, 0xE5, },	/* Periodic notification while on AC */
+ 	{ KE_KEY, 0xFA, { KEY_PROG2 } },           /* Lid flip action */
+ 	{ KE_KEY, 0xBD, { KEY_PROG2 } },           /* Lid flip action on ROG xflow laptops */
+ 	{ KE_KEY, ASUS_WMI_KEY_ARMOURY, { KEY_PROG3 } },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Seyed Mohammad Mahdi Hosseini <i@smmh.dev>
+Date: Fri, 16 Oct 2026 00:10:55 +0200
+Subject: [PATCH] platform/x86: asus-nb-wmi: Ignore Windows key lock event 0x4F
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit add870b1dad46c60f48bb3e6cd39594fad966ed0 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Seyed Mohammad Mahdi Hosseini <i@smmh.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-nb-wmi.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/asus-nb-wmi.c b/drivers/platform/x86/asus-nb-wmi.c
+index c17235a5873e..22ef21b8a294 100644
+--- a/drivers/platform/x86/asus-nb-wmi.c
++++ b/drivers/platform/x86/asus-nb-wmi.c
+@@ -624,6 +624,7 @@ static const struct key_entry asus_nb_wmi_keymap[] = {
+ 	{ KE_KEY, 0x43, { KEY_STOPCD } }, /* Stop/Eject */
+ 	{ KE_KEY, 0x45, { KEY_PLAYPAUSE } },
+ 	{ KE_KEY, 0x4c, { KEY_MEDIA } }, /* WMP Key */
++	{ KE_IGNORE, 0x4F, }, /* Fn+Win, Windows key lock done by firmware */
+ 	{ KE_KEY, 0x50, { KEY_EMAIL } },
+ 	{ KE_KEY, 0x51, { KEY_WWW } },
+ 	{ KE_KEY, 0x55, { KEY_CALC } },
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Leonard Lausen <leonard@lausen.nl>
+Date: Mon, 19 Oct 2026 16:51:20 +0200
+Subject: [PATCH] platform/x86: samsung-galaxybook: Ignore ACPI notification
+ 0x71
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 8b2254db87a8c4d79203178e9ca3ce8acf24a27a (platform-drivers-x86.git for-next).
+
+Signed-off-by: Leonard Lausen <leonard@lausen.nl>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/samsung-galaxybook.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/platform/x86/samsung-galaxybook.c b/drivers/platform/x86/samsung-galaxybook.c
+index 99f72b204a51..3431e13bd7ed 100644
+--- a/drivers/platform/x86/samsung-galaxybook.c
++++ b/drivers/platform/x86/samsung-galaxybook.c
+@@ -197,6 +197,8 @@ static const guid_t performance_mode_guid =
+ #define GB_ACPI_NOTIFY_DEVICE_ON_TABLE          0x6c
+ #define GB_ACPI_NOTIFY_DEVICE_OFF_TABLE         0x6d
+ #define GB_ACPI_NOTIFY_HOTKEY_PERFORMANCE_MODE  0x70
++/* No known in-driver action; still forwarded through ACPI netlink. */
++#define GB_ACPI_NOTIFY_UNKNOWN_71                 0x71
+ #define GB_ACPI_NOTIFY_HOTKEY_KBD_BACKLIGHT     0x7d
+ #define GB_ACPI_NOTIFY_HOTKEY_MICMUTE           0x6e
+ #define GB_ACPI_NOTIFY_HOTKEY_CAMERA            0x6f
+@@ -1258,6 +1260,7 @@ static void galaxybook_acpi_notify(acpi_handle handle, u32 event, void *data)
+ 	case GB_ACPI_NOTIFY_BATTERY_STATE_CHANGED:
+ 	case GB_ACPI_NOTIFY_DEVICE_ON_TABLE:
+ 	case GB_ACPI_NOTIFY_DEVICE_OFF_TABLE:
++	case GB_ACPI_NOTIFY_UNKNOWN_71:
+ 		break;
+ 	case GB_ACPI_NOTIFY_HOTKEY_PERFORMANCE_MODE:
+ 		if (galaxybook->has_performance_mode)
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alireza Ahani <alirezaahani1386@gmail.com>
+Date: Thu, 22 Oct 2026 02:04:30 +0330
+Subject: [PATCH] platform/x86: hp-wmi: Ignore status bits in thermal profile
+ query
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 129cd9be33ef5d393476f36b09096768211858f1 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Alireza Ahani <alirezaahani1386@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 3d0d4c19ad99..5c1ef654c695 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -107,6 +107,11 @@ enum hp_thermal_profile {
+ 	HP_THERMAL_PROFILE_QUIET			= 0x03,
+ };
+ 
++/*
++ * Some firmware returns status flags in bits 31:8 of the thermal profile
++ * query; only bits 7:0 hold the profile.
++ */
++#define HP_THERMAL_PROFILE_MASK				GENMASK(7, 0)
+ 
+ struct thermal_profile_params {
+ 	u8 performance;
+@@ -1891,7 +1896,13 @@ static int platform_profile_omen_set(struct device *dev,
+ 
+ static int thermal_profile_get(void)
+ {
+-	return hp_wmi_read_int(HPWMI_THERMAL_PROFILE_QUERY);
++	int tp;
++
++	tp = hp_wmi_read_int(HPWMI_THERMAL_PROFILE_QUERY);
++	if (tp < 0)
++		return tp;
++
++	return tp & HP_THERMAL_PROFILE_MASK;
+ }
+ 
+ static int thermal_profile_set(int thermal_profile)
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cian Ruane <cian.ruane1@gmail.com>
+Date: Mon, 26 Oct 2026 14:17:20 +0100
+Subject: [PATCH] platform/x86: huawei-wmi: Add keyboard backlight support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 9568b9489f9d7caeda2836f002da1928d65c59c9 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Cian Ruane <cian.ruane1@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/huawei-wmi.c | 75 +++++++++++++++++++++++++++++--
+ 1 file changed, 72 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/platform/x86/huawei-wmi.c b/drivers/platform/x86/huawei-wmi.c
+index 96ee9a97c9b8..59b3f7d9def0 100644
+--- a/drivers/platform/x86/huawei-wmi.c
++++ b/drivers/platform/x86/huawei-wmi.c
+@@ -31,6 +31,9 @@
+ #define WMI0_EXPENSIVE_GUID "39142400-C6A3-40fa-BADB-8A2652834100"
+ #define WMI0_EVENT_GUID "59142400-C6A3-40fa-BADB-8A2652834100"
+ 
++/* Size of the buffer returned by HWMI, byte 0 is the return status */
++#define HWMI_BUF_SIZE			0x100
++
+ /* HWMI commands */
+ 
+ enum {
+@@ -39,8 +42,17 @@ enum {
+ 	FN_LOCK_GET			= 0x00000604, /* \GFRS */
+ 	FN_LOCK_SET			= 0x00000704, /* \SFRS */
+ 	MICMUTE_LED_SET			= 0x00000b04, /* \SMLS */
++	KBD_BACKLIGHT_GET		= 0x00000602, /* \GLIV */
++	KBD_BACKLIGHT_SET		= 0x00000702, /* \SLIV */
+ };
+ 
++/* The EC stores the keyboard backlight level doubled: off/low/high = 0/2/4. */
++#define KBD_BACKLIGHT_MAX		2
++#define KBD_BACKLIGHT_STEP		2
++/* Level byte in the \GLIV result (KBLL) and in the \SLIV argument (SOCP) */
++#define KBD_BACKLIGHT_GET_LEVEL_OFFSET	2
++#define KBD_BACKLIGHT_SET_LEVEL_OFFSET	2
++
+ union hwmi_arg {
+ 	u64 cmd;
+ 	u8 args[8];
+@@ -50,6 +62,7 @@ struct quirk_entry {
+ 	bool battery_reset;
+ 	bool ec_micmute;
+ 	bool report_brightness;
++	bool kbd_backlight;
+ };
+ 
+ static struct quirk_entry *quirks;
+@@ -65,6 +78,7 @@ struct huawei_wmi {
+ 
+ 	struct huawei_wmi_debug debug;
+ 	struct led_classdev cdev;
++	struct led_classdev kbd_cdev;
+ 	struct device *dev;
+ 
+ 	struct mutex wmi_lock;
+@@ -126,6 +140,10 @@ static struct quirk_entry quirk_matebook_x = {
+ 	.report_brightness = true,
+ };
+ 
++static struct quirk_entry quirk_kbd_backlight = {
++	.kbd_backlight = true,
++};
++
+ static const struct dmi_system_id huawei_quirks[] = {
+ 	{
+ 		.callback = dmi_matched,
+@@ -145,6 +163,15 @@ static const struct dmi_system_id huawei_quirks[] = {
+ 		},
+ 		.driver_data = &quirk_matebook_x
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "Huawei MACHC-WAX9",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "HUAWEI"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "MACHC-WAX9"),
++		},
++		.driver_data = &quirk_kbd_backlight
++	},
+ 	{  }
+ };
+ 
+@@ -322,11 +349,52 @@ static void huawei_wmi_leds_setup(struct device *dev)
+ 	devm_led_classdev_register(dev, &huawei->cdev);
+ }
+ 
++/* Keyboard backlight */
++
++static enum led_brightness huawei_wmi_kbd_backlight_get(struct led_classdev *led_cdev)
++{
++	u8 ret[HWMI_BUF_SIZE];
++
++	if (huawei_wmi_cmd(KBD_BACKLIGHT_GET, ret, sizeof(ret)))
++		return 0;
++
++	return ret[KBD_BACKLIGHT_GET_LEVEL_OFFSET] / KBD_BACKLIGHT_STEP;
++}
++
++static int huawei_wmi_kbd_backlight_set(struct led_classdev *led_cdev,
++					enum led_brightness brightness)
++{
++	union hwmi_arg arg;
++
++	arg.cmd = KBD_BACKLIGHT_SET;
++	arg.args[KBD_BACKLIGHT_SET_LEVEL_OFFSET] = brightness * KBD_BACKLIGHT_STEP;
++
++	return huawei_wmi_cmd(arg.cmd, NULL, 0);
++}
++
++static void huawei_wmi_kbd_backlight_setup(struct device *dev)
++{
++	struct huawei_wmi *huawei = dev_get_drvdata(dev);
++
++	if (!quirks || !quirks->kbd_backlight)
++		return;
++
++	if (huawei_wmi_cmd(KBD_BACKLIGHT_GET, NULL, 0))
++		return;
++
++	huawei->kbd_cdev.name = "platform::kbd_backlight";
++	huawei->kbd_cdev.max_brightness = KBD_BACKLIGHT_MAX;
++	huawei->kbd_cdev.brightness_get = &huawei_wmi_kbd_backlight_get;
++	huawei->kbd_cdev.brightness_set_blocking = &huawei_wmi_kbd_backlight_set;
++
++	devm_led_classdev_register(dev, &huawei->kbd_cdev);
++}
++
+ /* Battery protection */
+ 
+ static int huawei_wmi_battery_get(int *start, int *end)
+ {
+-	u8 ret[0x100];
++	u8 ret[HWMI_BUF_SIZE];
+ 	int err, i;
+ 
+ 	err = huawei_wmi_cmd(BATTERY_THRESH_GET, ret, sizeof(ret));
+@@ -619,7 +687,7 @@ static int huawei_acpi_fn_lock_set(int on)
+ 
+ static int huawei_wmi_fn_lock_get(int *on)
+ {
+-	u8 ret[0x100] = { 0 };
++	u8 ret[HWMI_BUF_SIZE] = { 0 };
+ 	int err, i;
+ 
+ 	/* Newer models: use direct ACPI \GFRS method */
+@@ -627,7 +695,7 @@ static int huawei_wmi_fn_lock_get(int *on)
+ 		return huawei_acpi_fn_lock_get(on);
+ 
+ 	/* WMI fallback */
+-	err = huawei_wmi_cmd(FN_LOCK_GET, ret, 0x100);
++	err = huawei_wmi_cmd(FN_LOCK_GET, ret, sizeof(ret));
+ 	if (err)
+ 		return err;
+ 
+@@ -915,6 +983,7 @@ static int huawei_wmi_probe(struct platform_device *pdev)
+ 		mutex_init(&huawei_wmi->wmi_lock);
+ 
+ 		huawei_wmi_leds_setup(&pdev->dev);
++		huawei_wmi_kbd_backlight_setup(&pdev->dev);
+ 		huawei_wmi_fn_lock_setup(&pdev->dev);
+ 		huawei_wmi_battery_setup(&pdev->dev);
+ 		huawei_wmi_debugfs_setup(&pdev->dev);
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shan Rizvi <shan@rizvi.nu>
+Date: Sun, 29 Nov 2026 14:24:05 -0500
+Subject: [PATCH] platform/x86: hp-wmi: Ignore Dynamic SAR event (0x24)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit e3a6a03b2eae1417a60aaf995e16191c47390ac5 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Shan Rizvi <shan@rizvi.nu>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 5c1ef654c695..b8a8cd70b257 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -428,6 +428,7 @@ enum hp_wmi_event_ids {
+ 	HPWMI_FN_P_HOTKEY		= 0x1B,
+ 	HPWMI_OMEN_KEY			= 0x1D,
+ 	HPWMI_SMART_EXPERIENCE_APP	= 0x21,
++	HPWMI_DYNAMIC_SAR		= 0x24,
+ };
+ 
+ /*
+@@ -1514,6 +1515,8 @@ static void hp_wmi_notify(union acpi_object *obj, void *context)
+ 		break;
+ 	case HPWMI_SMART_EXPERIENCE_APP:
+ 		break;
++	case HPWMI_DYNAMIC_SAR:
++		break;
+ 	default:
+ 		pr_info("Unknown event_id - %d - 0x%x\n", event_id, event_data);
+ 		break;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vikas Kumawat <vikas@durbhasigurukulam.com>
+Date: Mon, 14 Dec 2026 16:58:31 +0530
+Subject: [PATCH] platform/x86: hp-wmi: Add HP Victus 15-fb1xxx (board 8C30)
+ support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 59f88c38573537e21553ee105027c8ec7577a067 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Vikas Kumawat <vikas@durbhasigurukulam.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index b8a8cd70b257..3f44e3e85fe1 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -323,6 +323,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8BD5") },
+ 		.driver_data = (void *)&victus_s_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8C30") },
++		.driver_data = (void *)&victus_s_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8C76") },
+ 		.driver_data = (void *)&omen_v1_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sourajyoti Basak <wiz28@protonmail.com>
+Date: Tue, 15 Dec 2026 11:55:03 +0530
+Subject: [PATCH] platform/x86: ideapad-laptop: Add IdeaPad 3 15ALC6 Ub to DYTC
+ v4 list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit d3a97d518c9c265f2b005455b427b8850cdc1776 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Sourajyoti Basak <wiz28@protonmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/lenovo/ideapad-laptop.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/platform/x86/lenovo/ideapad-laptop.c b/drivers/platform/x86/lenovo/ideapad-laptop.c
+index 63186d655b34..a09c9998836a 100644
+--- a/drivers/platform/x86/lenovo/ideapad-laptop.c
++++ b/drivers/platform/x86/lenovo/ideapad-laptop.c
+@@ -1134,6 +1134,13 @@ static const struct dmi_system_id ideapad_dytc_v4_allow_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_VERSION, "IdeaPad 5 15ITL05")
+ 		}
+ 	},
++	{
++		/* Ideapad 3 15ALC6 Ub */
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
++			DMI_MATCH(DMI_PRODUCT_VERSION, "IdeaPad 3 15ALC6 Ub")
++		}
++	},
+ 	{}
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jelle van der Waa <jelle@vdwaa.nl>
+Date: Mon, 14 Dec 2026 21:55:21 +0100
+Subject: [PATCH] platform/x86: acer-wmi-battery: Enable health mode on more
+ models
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 9686e52be5e95b987881ff78468747681a78d754 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Jelle van der Waa <jelle@vdwaa.nl>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi-battery.c | 56 ++++++++++++++++++++++++-
+ 1 file changed, 55 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+index 435d6a64e87a..9e28f9a6c9c5 100644
+--- a/drivers/platform/x86/acer-wmi-battery.c
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -315,6 +315,12 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-510P"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-23"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+@@ -330,7 +336,7 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+-			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-58G"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-58"),
+ 		},
+ 	},
+ 	{
+@@ -339,18 +345,42 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A315-59"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A515-45"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A515-47"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A715-42G"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Aspire A715-51G"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro ANV15-51"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN515-44"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+@@ -369,6 +399,12 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Nitro AN517-54"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PH315-53"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+@@ -399,12 +435,30 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFE16-44"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFG14-71"),
++		},
++	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFG14-73"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFG16-72"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Swift SFX14-41G"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tom Hu <huxiaoying@kylinos.cn>
+Date: Tue, 15 Dec 2026 09:17:54 +0800
+Subject: [PATCH] platform/x86: thinkpad_acpi: Default charge_stop to 100 when
+ unsupported
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 8ccaa116651bd33e0ec9a80cf41ad753e39dfa04 (platform-drivers-x86.git for-next).
+
+Suggested-by: Rong Zhang <i@rong.moe>
+Reviewed-by: Rong Zhang <i@rong.moe>
+Reviewed-by: Mark Pearson <mpearson-lenovo@squebb.ca>
+Signed-off-by: Tom Hu <huxiaoying@kylinos.cn>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/lenovo/thinkpad_acpi.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/platform/x86/lenovo/thinkpad_acpi.c b/drivers/platform/x86/lenovo/thinkpad_acpi.c
+index 1661f070c571..c2cb09f1235f 100644
+--- a/drivers/platform/x86/lenovo/thinkpad_acpi.c
++++ b/drivers/platform/x86/lenovo/thinkpad_acpi.c
+@@ -9642,6 +9642,14 @@ static int tpacpi_battery_probe(int battery)
+ 	memset(&battery_info.batteries[battery], 0,
+ 		sizeof(battery_info.batteries[battery]));
+ 
++	/*
++	 * If the EC does not provide GET_STOP, stop_support stays clear and
++	 * charge_stop is never probed.  Default it to 100 (no upper limit)
++	 * so that the cross check in tpacpi_battery_store() does not reject
++	 * every charge_start value.
++	 */
++	battery_info.batteries[battery].charge_stop = 100;
++
+ 	/*
+ 	 * 1) Get the current start threshold
+ 	 * 2) Check for support
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Tue, 15 Dec 2026 13:05:02 -0400
+Subject: [PATCH] platform/x86: intel-hid: Enable 5-button array on Huawei
+ MateBook HZ-W19
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 95e163503226f5aee5fb87e6c37702586e86bfd6 (platform-drivers-x86.git for-next).
+
+Reported-by: mojed123 <1913924809@qq.com>
+Tested-by: mojed123 <1913924809@qq.com>
+Signed-off-by: Mateus Seiboth <mateusseiboth@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/intel/hid.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/platform/x86/intel/hid.c b/drivers/platform/x86/intel/hid.c
+index acd42e639fa4..6c42d7d5e9a9 100644
+--- a/drivers/platform/x86/intel/hid.c
++++ b/drivers/platform/x86/intel/hid.c
+@@ -165,6 +165,13 @@ static const struct dmi_system_id button_array_table[] = {
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "HP ProBook x360 440 G1"),
+ 		},
+ 	},
++	{
++		.ident = "Huawei MateBook 2016 (HZ-W19)",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "HUAWEI"),
++			DMI_MATCH(DMI_BOARD_NAME, "HZ-W19"),
++		},
++	},
+ 	{ }
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sourav Nayak <nonameblank007@gmail.com>
+Date: Mon, 14 Dec 2026 20:50:47 +0530
+Subject: [PATCH] platform/x86: hp-wmi: fix platform profile values for Victus
+ 15-fb0xxx (8A3D)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit f139f0874b1a94489b4de3dd3db90d32c9ed6d54 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Sourav Nayak <nonameblank007@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 32 +++++++++++++++++++++++++++++++-
+ 1 file changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 3f44e3e85fe1..fbb074ca5af5 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -127,6 +127,13 @@ static const struct thermal_profile_params victus_s_thermal_params = {
+ 	.ec_tp_offset	= HP_EC_OFFSET_UNKNOWN,
+ };
+ 
++static const struct thermal_profile_params victus_s_ec_thermal_params = {
++	.performance	= HP_VICTUS_THERMAL_PROFILE_PERFORMANCE,
++	.balanced	= HP_VICTUS_THERMAL_PROFILE_DEFAULT,
++	.low_power	= HP_VICTUS_THERMAL_PROFILE_QUIET,
++	.ec_tp_offset	= HP_OMEN_EC_THERMAL_PROFILE_OFFSET,
++};
++
+ static const struct thermal_profile_params omen_v1_thermal_params = {
+ 	.performance	= HP_OMEN_V1_THERMAL_PROFILE_PERFORMANCE,
+ 	.balanced	= HP_OMEN_V1_THERMAL_PROFILE_DEFAULT,
+@@ -176,6 +183,11 @@ static const struct hp_wmi_board_params victus_s_board_params = {
+ 	.fan_profile		= &victus_s_fan_profile_params,
+ };
+ 
++static const struct hp_wmi_board_params victus_s_ec_board_params = {
++	.thermal_profile	= &victus_s_ec_thermal_params,
++	.fan_profile		= &victus_s_fan_profile_params,
++};
++
+ static const struct hp_wmi_board_params omen_v1_board_params = {
+ 	.thermal_profile	= &omen_v1_thermal_params,
+ 	.fan_profile		= &victus_s_fan_profile_params,
+@@ -269,7 +281,7 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8A3D") },
+-		.driver_data = (void *)&victus_s_board_params,
++		.driver_data = (void *)&victus_s_ec_board_params,
+ 	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8A44") },
+@@ -2182,6 +2194,24 @@ static int platform_profile_victus_s_get_ec(enum platform_profile_option *profil
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * Boards like 8A3D use distinct EC thermal profile values
++	 * (0x00, 0x01, 0x03) without sharing balanced and low-power
++	 * modes via GPU CTGP/PPAB states, so skip comparing them.
++	 */
++	if (params->low_power != params->balanced) {
++		if (tp == params->performance)
++			*profile = PLATFORM_PROFILE_PERFORMANCE;
++		else if (tp == params->balanced)
++			*profile = PLATFORM_PROFILE_BALANCED;
++		else if (tp == params->low_power)
++			*profile = PLATFORM_PROFILE_LOW_POWER;
++		else
++			return -EINVAL;
++
++		return 0;
++	}
++
+ 	/*
+ 	 * Boards like 8C78 have tp == 0x0 || tp == 0x1 after cold boot,
+ 	 * but logically it should have tp == 0x30 || tp == 0x31, as
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sourav Nayak <nonameblank007@gmail.com>
+Date: Mon, 14 Dec 2026 20:50:48 +0530
+Subject: [PATCH] platform/x86: hp-wmi: fix fan freeze during load for Victus
+ 15-fb0xxx (8A3D)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit fcd004a14aeb9d548b599a53fa1be63733fc7827 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Sourav Nayak <nonameblank007@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 31 +++++++++++++++++++++++++++++--
+ 1 file changed, 29 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index fbb074ca5af5..babc723256c8 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -157,6 +157,7 @@ static const struct thermal_profile_params omen_v1_no_ec_thermal_params = {
+ 
+ struct hp_wmi_fan_profile_params {
+ 	int (*get_fan_speed)(int fan);
++	bool fan_speed_auto_reapply;
+ 	bool fan_table;
+ };
+ 
+@@ -178,6 +179,12 @@ static const struct hp_wmi_fan_profile_params victus_s_fan_profile_params = {
+ 	.fan_table	= true,
+ };
+ 
++static const struct hp_wmi_fan_profile_params victus_s_ec_fan_profile_params = {
++	.get_fan_speed	= hp_wmi_get_fan_speed_victus_s,
++	.fan_speed_auto_reapply = true,
++	.fan_table	= true,
++};
++
+ static const struct hp_wmi_board_params victus_s_board_params = {
+ 	.thermal_profile	= &victus_s_thermal_params,
+ 	.fan_profile		= &victus_s_fan_profile_params,
+@@ -185,7 +192,7 @@ static const struct hp_wmi_board_params victus_s_board_params = {
+ 
+ static const struct hp_wmi_board_params victus_s_ec_board_params = {
+ 	.thermal_profile	= &victus_s_ec_thermal_params,
+-	.fan_profile		= &victus_s_fan_profile_params,
++	.fan_profile		= &victus_s_ec_fan_profile_params,
+ };
+ 
+ static const struct hp_wmi_board_params omen_v1_board_params = {
+@@ -2078,6 +2085,13 @@ static bool hp_wmi_fan_control_supported(void)
+ 	return params && params->get_fan_speed;
+ }
+ 
++static bool hp_wmi_fan_speed_auto_reapply(void)
++{
++	const struct hp_wmi_fan_profile_params *params = hp_wmi_fan_profile();
++
++	return params && params->fan_speed_auto_reapply;
++}
++
+ static bool hp_wmi_fan_table_supported(void)
+ {
+ 	const struct hp_wmi_fan_profile_params *params = hp_wmi_fan_profile();
+@@ -2749,7 +2763,20 @@ static int hp_wmi_apply_fan_settings(struct hp_wmi_hwmon_priv *priv)
+ 				 secs_to_jiffies(KEEP_ALIVE_DELAY_SECS));
+ 		return 0;
+ 	case PWM_MODE_AUTO:
+-		if (hp_wmi_fan_control_supported()) {
++		/*
++		 * Victus models like 8A3D, calling
++		 * hp_wmi_fan_speed_max_reset() freezes fans at 0 RPM
++		 * under load. Instead, disable max fans and re-apply
++		 * the active platform profile, so the EC firmware
++		 * thermal curves regain control.
++		 */
++		if (hp_wmi_fan_speed_auto_reapply()) {
++			ret = hp_wmi_fan_speed_max_set(0);
++			if (ret < 0)
++				return ret;
++			guard(mutex)(&active_platform_profile_lock);
++			ret = platform_profile_victus_s_set_ec(active_platform_profile);
++		} else if (hp_wmi_fan_control_supported()) {
+ 			ret = hp_wmi_get_fan_count_userdefine_trigger();
+ 			if (ret < 0)
+ 				return ret;
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sourav Nayak <nonameblank007@gmail.com>
+Date: Mon, 14 Dec 2026 20:50:49 +0530
+Subject: [PATCH] platform/x86: hp-wmi: fix boot initialization order for
+ Victus 15-fb0xxx (8A3D)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 3f4a1704c62625fdfdce24ad69131086a3c3e3d1 (platform-drivers-x86.git for-next).
+
+Reported-by: Alessandro Sangiuliano <alex22_7@hotmail.com>
+Tested-by: Alessandro Sangiuliano <alex22_7@hotmail.com>
+Tested-by: Radhey Kalra <radheykalra901@gmail.com>
+Signed-off-by: Sourav Nayak <nonameblank007@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index babc723256c8..af335579587c 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -2646,13 +2646,13 @@ static int __init hp_wmi_bios_setup(struct platform_device *device)
+ 			hp_wmi_rfkill2_setup(device);
+ 	}
+ 
++	thermal_profile_setup(device);
++
+ 	err = hp_wmi_hwmon_init();
+ 
+ 	if (err < 0)
+ 		return err;
+ 
+-	thermal_profile_setup(device);
+-
+ 	return 0;
+ }
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sourav Nayak <nonameblank007@gmail.com>
+Date: Mon, 14 Dec 2026 20:50:50 +0530
+Subject: [PATCH] platform/x86: hp-wmi: handle active platform profile in
+ s2idle on Victus 15-fb0xxx (8A3D)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 86e09e200127b0581f32cdf93067c0bea8f9be86 (platform-drivers-x86.git for-next).
+
+Reported-by: Alessandro Sangiuliano <alex22_7@hotmail.com>
+Tested-by: Radhey Kalra <radheykalra901@gmail.com>
+Tested-by: Alessandro Sangiuliano <alex22_7@hotmail.com>
+Signed-off-by: Sourav Nayak <nonameblank007@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index af335579587c..bb6e95baf032 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -118,6 +118,7 @@ struct thermal_profile_params {
+ 	u8 balanced;
+ 	u8 low_power;
+ 	u8 ec_tp_offset;
++	bool restore_on_resume;
+ };
+ 
+ static const struct thermal_profile_params victus_s_thermal_params = {
+@@ -132,6 +133,7 @@ static const struct thermal_profile_params victus_s_ec_thermal_params = {
+ 	.balanced	= HP_VICTUS_THERMAL_PROFILE_DEFAULT,
+ 	.low_power	= HP_VICTUS_THERMAL_PROFILE_QUIET,
+ 	.ec_tp_offset	= HP_OMEN_EC_THERMAL_PROFILE_OFFSET,
++	.restore_on_resume = true,
+ };
+ 
+ static const struct thermal_profile_params omen_v1_thermal_params = {
+@@ -226,6 +228,13 @@ static const struct thermal_profile_params *hp_wmi_thermal_profile(void)
+ 	return active_board_params->thermal_profile;
+ }
+ 
++static bool hp_wmi_thermal_profile_restore_on_resume(void)
++{
++	const struct thermal_profile_params *params = hp_wmi_thermal_profile();
++
++	return params && params->restore_on_resume;
++}
++
+ /* DMI board names of devices that should use the omen specific path for
+  * thermal profiles.
+  * This was obtained by taking a look in the windows omen command center
+@@ -2713,6 +2722,16 @@ static int hp_wmi_resume_handler(struct device *device)
+ 				  hp_wmi_get_sw_state(HPWMI_WWAN),
+ 				  hp_wmi_get_hw_state(HPWMI_WWAN));
+ 
++	if (!IS_ERR_OR_NULL(platform_profile_device) &&
++	    hp_wmi_thermal_profile_restore_on_resume()) {
++		int err;
++
++		guard(mutex)(&active_platform_profile_lock);
++		err = platform_profile_victus_s_set_ec(active_platform_profile);
++		if (err < 0)
++			dev_warn(device, "Failed to restore platform profile (%d)\n", err);
++	}
++
+ 	return 0;
+ }
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Slava Birin <slavabirin1@yandex.ru>
+Date: Sun, 13 Dec 2026 17:49:17 +0100
+Subject: [PATCH] platform/asus: asus-wmi: Restore battery charge threshold
+ after hibernation
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 76f2b9730eb1d7f2d2d8f019a4cfacc039f21140 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Slava Birin <slavabirin1@yandex.ru>
+Reviewed-by: Denis Benato <denis.benato@linux.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-wmi.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/asus-wmi.c b/drivers/platform/x86/asus-wmi.c
+index a8aea86d350a..265aeffbe1ae 100644
+--- a/drivers/platform/x86/asus-wmi.c
++++ b/drivers/platform/x86/asus-wmi.c
+@@ -1588,7 +1588,7 @@ static DEVICE_ATTR_RW(mcu_powersave);
+ /* Battery ********************************************************************/
+ 
+ /* The battery maximum charging percentage */
+-static int charge_end_threshold;
++static int charge_end_threshold = -1;
+ 
+ static ssize_t charge_control_end_threshold_store(struct device *dev,
+ 						  struct device_attribute *attr,
+@@ -5461,6 +5461,11 @@ static int asus_hotk_restore(struct device *device)
+ 	if (asus_wmi_has_fnlock_key(asus))
+ 		asus_wmi_fnlock_update(asus);
+ 
++	if (asus->battery_rsoc_available &&
++	    charge_end_threshold >= 0 && charge_end_threshold <= 100)
++		asus_wmi_set_devstate(ASUS_WMI_DEVID_RSOC,
++				      charge_end_threshold, NULL);
++
+ 	asus_wmi_tablet_mode_get_state(asus);
+ 	return 0;
+ }
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuntay Keskin <keskinkuntay@gmail.com>
+Date: Sun, 13 Dec 2026 13:10:11 +0300
+Subject: [PATCH] platform/x86: hp-wmi: Add support for OMEN Gaming Laptop
+ 16-ap0xxx (8D24)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit d9fce5c6e06b99178b7a0058eaff55f97a1e95e8 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Kuntay Keskin <keskinkuntay@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index bb6e95baf032..fc8624f13ef7 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -375,6 +375,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8C9C") },
+ 		.driver_data = (void *)&victus_s_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D24") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D26") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Slava Birin <slavabirin1@yandex.ru>
+Date: Sat, 12 Dec 2026 00:19:32 +0100
+Subject: [PATCH] platform/asus: asus-wmi: Cycle platform profile on Fn+F
+ (0x9d)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 2d2c81b350bf9edbcf74532a842781a7ad8d5271 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Slava Birin <slavabirin1@yandex.ru>
+Reviewed-by: Denis Benato <denis.benato@linux.dev>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-wmi.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-wmi.c b/drivers/platform/x86/asus-wmi.c
+index 265aeffbe1ae..87304b3a9419 100644
+--- a/drivers/platform/x86/asus-wmi.c
++++ b/drivers/platform/x86/asus-wmi.c
+@@ -69,6 +69,7 @@ module_param(fnlock_default, bool, 0444);
+ #define NOTIFY_KBD_BRTDWN		0xc5
+ #define NOTIFY_KBD_BRTTOGGLE		0xc7
+ #define NOTIFY_KBD_FBM			0x99
++#define NOTIFY_KBD_TTP_VIVO		0x9d
+ #define NOTIFY_KBD_TTP			0xae
+ #define NOTIFY_LID_FLIP			0xfa
+ #define NOTIFY_LID_FLIP_ROG		0xbd
+@@ -4749,6 +4750,12 @@ static void asus_wmi_handle_event_code(int code, struct asus_wmi *asus)
+ 		return;
+ 	}
+ 
++	if (code == NOTIFY_KBD_TTP_VIVO &&
++	    asus->throttle_thermal_policy_dev == ASUS_WMI_DEVID_THROTTLE_THERMAL_POLICY_VIVO) {
++		platform_profile_cycle();
++		return;
++	}
++
+ 	if (code == NOTIFY_KBD_FBM || code == NOTIFY_KBD_TTP) {
+ 		if (asus->fan_boost_mode_available)
+ 			fan_boost_mode_switch_next(asus);
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Kutluk=20Ka=C4=9Fan=20T=C3=BCrkay?= <qaghan@proton.me>
+Date: Wed, 16 Dec 2026 19:09:12 +0300
+Subject: [PATCH] platform/x86: acer-wmi: Add quirk for Predator PHN16-73
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit 8eab37709d2ba099efab2f9bf858756d55a45dd6 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Kutluk Kağan Türkay <qaghan@proton.me>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/platform/x86/acer-wmi.c b/drivers/platform/x86/acer-wmi.c
+index 2ce1c2067c52..1f7056d2afac 100644
+--- a/drivers/platform/x86/acer-wmi.c
++++ b/drivers/platform/x86/acer-wmi.c
+@@ -749,6 +749,15 @@ static const struct dmi_system_id acer_quirks[] __initconst = {
+ 		},
+ 		.driver_data = &quirk_acer_predator_ph16_72,
+ 	},
++	{
++		.callback = dmi_matched,
++		.ident = "Acer Predator PHN16-73",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PHN16-73"),
++		},
++		.driver_data = &quirk_acer_nitro_an515_58,
++	},
+ 	{
+ 		.callback = dmi_matched,
+ 		.ident = "Acer Predator PH18-71",
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Kutluk=20Ka=C4=9Fan=20T=C3=BCrkay?= <qaghan@proton.me>
+Date: Wed, 16 Dec 2026 19:26:28 +0300
+Subject: [PATCH] platform/x86: acer-wmi-battery: Add Predator PHN16-73 to
+ health mode table
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit a530b78c2bd28b501ba1519ffc424b768bbf7ddf (platform-drivers-x86.git for-next).
+
+Signed-off-by: Kutluk Kağan Türkay <qaghan@proton.me>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/acer-wmi-battery.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/platform/x86/acer-wmi-battery.c b/drivers/platform/x86/acer-wmi-battery.c
+index 9e28f9a6c9c5..9d78e93a4ab1 100644
+--- a/drivers/platform/x86/acer-wmi-battery.c
++++ b/drivers/platform/x86/acer-wmi-battery.c
+@@ -417,6 +417,12 @@ static const struct dmi_system_id acer_wmi_battery_health_mode_table[] __initcon
+ 			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PHN16-71"),
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "Predator PHN16-73"),
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "Acer"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Zicheng Hao <hao.zi.cheng.3.6@qq.com>
+Date: Sat, 19 Dec 2026 01:32:44 +0800
+Subject: [PATCH] platform/x86: hp-wmi: Add DMI for OMEN 16-ap1xxx (8F06)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit e6e003f3b966d582d3ee1c0b2bd0568f87dc7cac (platform-drivers-x86.git for-next).
+
+Signed-off-by: Zicheng Hao <hao.zi.cheng.3.6@qq.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index fc8624f13ef7..9fe35a7400d1 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -427,6 +427,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8E41") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8F06") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8F1C") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nick Myers <nickbmyers217@gmail.com>
+Date: Fri, 4 Dec 2026 17:23:57 -0600
+Subject: [PATCH] platform/x86: hp-wmi: Add HP HyperX OMEN 16-ap1xxx (8F21)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit b1eb4fe64058ff33664a5fb9644e153c20a822e6 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Nick Myers <nickbmyers217@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 9fe35a7400d1..8cf79d9c2f65 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -435,6 +435,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8F1C") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8F21") },
++		.driver_data = (void *)&omen_v1_legacy_board_params,
++	},
+ 	{},
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Javier de Vega Ruiz <javier.devega.ruiz@gmail.com>
+Date: Thu, 3 Dec 2026 12:06:58 +0100
+Subject: [PATCH] platform/x86: msi-ec: Add MSI Pulse GL76 11UEK EC firmware
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit da0063ae5db277d77efc2aa3a43061b287d2c8f7 (platform-drivers-x86.git for-next).
+
+Signed-off-by: Javier de Vega Ruiz <javier.devega.ruiz@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/msi-ec.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/platform/x86/msi-ec.c b/drivers/platform/x86/msi-ec.c
+index 554f237eed3b..5838794d9bda 100644
+--- a/drivers/platform/x86/msi-ec.c
++++ b/drivers/platform/x86/msi-ec.c
+@@ -1056,6 +1056,7 @@ static struct msi_ec_conf CONF12 __initdata = {
+ static const char * const ALLOWED_FW_13[] __initconst = {
+ 	"1594EMS1.109", // MSI Prestige 16 Studio A13VE
+ 	"17L1EMS1.107", // MSI Katana GF76 11UEK
++	"17L1EMS1.103", // MSI Pulse GL76 11UEK
+ 	NULL
+ };
+ 
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nikita Ivannikov <www.nextry@gmail.com>
+Date: Thu, 26 Nov 2026 00:54:30 +0300
+Subject: [PATCH] platform/asus: asus-armoury: add power limits quirk for
+ GA403GM
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit f161cd961a464cbbf2e19b9195401d10956e9123 (platform-drivers-x86.git for-next).
+
+[techoraye: the file is still in drivers/platform/x86 in 7.3]
+Signed-off-by: Nikita Ivannikov <www.nextry@gmail.com>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/asus-armoury.h | 32 +++++++++++++++++++++++++++++
+ 1 file changed, 32 insertions(+)
+
+diff --git a/drivers/platform/x86/asus-armoury.h b/drivers/platform/x86/asus-armoury.h
+index e035e72dc3e1..15c8e0490f05 100644
+--- a/drivers/platform/x86/asus-armoury.h
++++ b/drivers/platform/x86/asus-armoury.h
+@@ -1348,6 +1348,38 @@ static const struct dmi_system_id power_limits[] = {
+ 			.requires_fan_curve = true,
+ 		},
+ 	},
++	{
++		.matches = {
++			DMI_MATCH(DMI_BOARD_NAME, "GA403GM"),
++		},
++		.driver_data = &(struct power_data) {
++			.ac_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl1_spl_max = 80,
++				.ppt_pl2_sppt_min = 25,
++				.ppt_pl2_sppt_max = 80,
++				.ppt_pl3_fppt_min = 35,
++				.ppt_pl3_fppt_max = 80,
++				.nv_dynamic_boost_min = 0,
++				.nv_dynamic_boost_max = 15,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++				.nv_tgp_min = 55,
++				.nv_tgp_max = 85,
++			},
++			.dc_data = &(struct power_limits) {
++				.ppt_pl1_spl_min = 15,
++				.ppt_pl1_spl_max = 35,
++				.ppt_pl2_sppt_min = 25,
++				.ppt_pl2_sppt_max = 35,
++				.ppt_pl3_fppt_min = 35,
++				.ppt_pl3_fppt_max = 65,
++				.nv_temp_target_min = 75,
++				.nv_temp_target_max = 87,
++			},
++			.requires_fan_curve = true,
++		},
++	},
+ 	{
+ 		.matches = {
+ 			DMI_MATCH(DMI_BOARD_NAME, "GA403UI"),
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: the-catman <thecatman12@proton.me>
+Date: Wed, 25 Nov 2026 10:39:00 +0200
+Subject: [PATCH] platform/x86: hp-wmi: Add support for HP OMEN 16-ae0xxx
+ (8CC0)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+commit eab8db4c8fd6cf14372469c2103d80e13bb2327b (platform-drivers-x86.git for-next).
+
+Signed-off-by: the-catman <thecatman12@proton.me>
+Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+---
+ drivers/platform/x86/hp/hp-wmi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/platform/x86/hp/hp-wmi.c b/drivers/platform/x86/hp/hp-wmi.c
+index 8cf79d9c2f65..b358bba8b7b6 100644
+--- a/drivers/platform/x86/hp/hp-wmi.c
++++ b/drivers/platform/x86/hp/hp-wmi.c
+@@ -375,6 +375,10 @@ static const struct dmi_system_id hp_wmi_feature_boards[] __initconst = {
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8C9C") },
+ 		.driver_data = (void *)&victus_s_board_params,
+ 	},
++	{
++		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8CC0") },
++		.driver_data = (void *)&omen_v1_board_params,
++	},
+ 	{
+ 		.matches = { DMI_MATCH(DMI_BOARD_NAME, "8D24") },
+ 		.driver_data = (void *)&omen_v1_legacy_board_params,
