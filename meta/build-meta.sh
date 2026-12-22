@@ -129,14 +129,13 @@ for nv in "$@"; do
         linux-modules-nvidia-*-"$rel") branch=${npkg#linux-modules-nvidia-}; branch=${branch%-"$rel"} ;;
         linux-modules-*-"$rel")
             # an out-of-tree driver: its metapackage follows the newest
-            # kernel and stands in for the DKMS source it was built from
+            # kernel. It must not provide the DKMS source's name: the modules
+            # conflict with that name, and apt refuses the pair
             name=${npkg#linux-modules-}; name=${name%-"$rel"}
             opkgver=$(dpkg-deb -f "$nv" Version)       # 6.30.223.271-29ubuntu1+raye1
             over=${opkgver%+raye*}
-            provides=$(dpkg-deb -f "$nv" Provides)
-            [ -n "$provides" ] || die "$nv provides no DKMS source"
-            meta "linux-modules-$name-raye" "$kver+${over%%-*}" "$npkg (= $opkgver)" \
-                "$name kernel modules for the newest Raye kernel" "Provides: $provides"
+            meta "linux-modules-$name-raye" "$kver+${over%%-*}+raye2" "$npkg (= $opkgver)" \
+                "$name kernel modules for the newest Raye kernel"
             continue ;;
         *) die "$nv is not kernel modules for $rel ($npkg)" ;;
     esac

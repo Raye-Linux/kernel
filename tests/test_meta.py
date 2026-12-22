@@ -5,6 +5,7 @@
 # stand-in packages, then read back with dpkg-deb.
 
 import os
+import shutil
 import subprocess
 
 import pytest
@@ -17,12 +18,14 @@ KVER = "7.0.0-44.44+raye4"
 NVVER = "580.178.04-0ubuntu0.26.04.1"
 
 
-def deb(tmp, package, version, provides=""):
+def deb(tmp, package, version, provides="", conflicts=""):
     root = tmp / package
     (root / "DEBIAN").mkdir(parents=True)
     ctl = f"Package: {package}\nVersion: {version}\nArchitecture: amd64\nMaintainer: x <x@x>\nDescription: x\n"
     if provides:
         ctl += f"Provides: {provides}\n"
+    if conflicts:
+        ctl += f"Conflicts: {conflicts}\n"
     (root / "DEBIAN" / "control").write_text(ctl)
     out = tmp / f"{package}_{version}_amd64.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(root), str(out)],
@@ -202,3 +205,40 @@ def test_the_other_v3_metapackages_ship_no_grub_snippet(built_v3, tmp_path):
         listing = subprocess.run(["dpkg-deb", "-c", deb_path], capture_output=True, text=True,
                                  check=True).stdout
         assert "/etc/" not in listing
+
+
+# found in a VM on 2026-12-22: the metapackage provided broadcom-sta-dkms and
+# the modules it depends on conflict with that name, so apt refused the pair on
+# every PC, and a second kernel's modules would have pushed out the first's
+@pytest.mark.skipif(not shutil.which("apt-get"), reason="needs apt")
+@pytest.mark.parametrize("published", [True, False])
+def test_apt_installs_the_out_of_tree_driver_of_two_kernels(tmp_path, published):
+    debs = []
+    for rel, kver in ((REL, KVER), ("7.3.10-r1-raye", "7.3.10+raye1")):
+        image = deb(tmp_path, f"linux-image-{rel}", kver)
+        headers = deb(tmp_path, f"linux-headers-{rel}", kver)
+        # the packages already published still provide the name themselves
+        wl = deb(tmp_path, f"linux-modules-broadcom-sta-{rel}", "6.30.223.271-29ubuntu1+raye1",
+                 provides="broadcom-sta-dkms (= 6.30.223.271-29ubuntu1)" if published else "",
+                 conflicts="broadcom-sta-dkms")
+        out = tmp_path / f"out-{rel}"
+        subprocess.run(["sh", SCRIPT, str(out), image, headers, wl], check=True)
+        debs.append((wl, str(next(out.glob("linux-modules-broadcom-sta-raye_*.deb")))))
+    for d in ("etc/apt", "state/lists/partial", "cache/archives/partial"):
+        (tmp_path / "apt" / d).mkdir(parents=True)
+    (tmp_path / "apt/status").write_text("")
+    wanted = list(debs[0]) if published else [debs[0][0], *debs[1]]
+    r = subprocess.run(["apt-get", "-s", "-o", f"Dir={tmp_path}/apt", "-o", f"Dir::State={tmp_path}/apt/state",
+                        "-o", f"Dir::State::status={tmp_path}/apt/status", "-o", f"Dir::Cache={tmp_path}/apt/cache",
+                        "-o", "APT::Architecture=amd64", "install", *wanted], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.stdout.count("Inst ") == len(wanted)
+
+
+def test_the_corrected_driver_metapackage_is_newer_than_the_published_one(tmp_path):
+    image, headers = deb(tmp_path, f"linux-image-{REL}", KVER), deb(tmp_path, f"linux-headers-{REL}", KVER)
+    wl = deb(tmp_path, f"linux-modules-broadcom-sta-{REL}", "6.30.223.271-29ubuntu1+raye1")
+    subprocess.run(["sh", SCRIPT, str(tmp_path / "out"), image, headers, wl], check=True)
+    meta = str(next((tmp_path / "out").glob("linux-modules-broadcom-sta-raye_*.deb")))
+    assert field(meta, "Provides") == ""
+    subprocess.run(["dpkg", "--compare-versions", field(meta, "Version"), "gt", f"{KVER}+6.30.223.271"], check=True)

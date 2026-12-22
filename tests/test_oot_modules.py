@@ -44,14 +44,15 @@ def test_builds_with_the_kernels_clang_and_only_known_sources():
 
 def test_the_package_stands_in_for_the_dkms_source_and_loads_before_the_tree():
     s = text()
-    assert "Provides: $spkg (= $sver)" in s
+    # not Provides: a second kernel's modules would conflict with the first's
+    assert "Conflicts: $spkg" in s and "Provides:" not in s
     # updates/ wins over kernel/ in depmod's default search order
     assert "dest=$root/lib/modules/$rel/updates/raye/$name" in s
     # two kernels side by side must not ship the same file
     assert '"$root/usr/lib/modprobe.d/raye-$name-$rel.conf"' in s
 
 
-def test_the_metapackage_follows_the_kernel_and_provides_the_dkms_source(tmp_path):
+def test_the_metapackage_follows_the_kernel_and_never_provides_the_dkms_source(tmp_path):
     image = deb(tmp_path, f"linux-image-{REL}", KVER)
     headers = deb(tmp_path, f"linux-headers-{REL}", KVER)
     wl = deb(tmp_path, f"linux-modules-broadcom-sta-{REL}", f"{BSTA}+raye1",
@@ -61,8 +62,8 @@ def test_the_metapackage_follows_the_kernel_and_provides_the_dkms_source(tmp_pat
     built = {p.split("_")[0]: str(out / p) for p in os.listdir(out)}
     p = built["linux-modules-broadcom-sta-raye"]
     assert field(p, "Depends") == f"linux-modules-broadcom-sta-{REL} (= {BSTA}+raye1)"
-    assert field(p, "Provides") == f"broadcom-sta-dkms (= {BSTA})"
-    assert field(p, "Version") == f"{KVER}+6.30.223.271"
+    assert field(p, "Provides") == ""
+    assert field(p, "Version") == f"{KVER}+6.30.223.271+raye2"
 
 
 def test_the_index_names_the_metapackage_and_matches_a_real_card(tmp_path):

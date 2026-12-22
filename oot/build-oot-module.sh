@@ -136,7 +136,6 @@ Section: kernel
 Priority: optional
 Maintainer: Raye Linux <contact@rayelinux.com>
 Depends: linux-image-$rel
-Provides: $spkg (= $sver)
 Conflicts: $spkg
 Description: $desc for the Raye kernel $rel
  Built for the Raye kernel $rel and signed with the Raye module key, so
