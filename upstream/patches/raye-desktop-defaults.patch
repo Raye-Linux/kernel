@@ -1,8 +1,7 @@
-Desktop defaults for memory, block and idle
+Desktop defaults for memory and block
 
-THP defrag defer+madvise, rq_affinity 2, mq-deadline write_expire 1s without
-front merges, and no bus master check on AMD Zen. All still tunable at
-run time. Proactive compaction, the watermark boost and MGLRU min_ttl
+THP defrag defer+madvise, rq_affinity 2, and mq-deadline write_expire 1s
+without front merges. All still tunable at run time. Proactive compaction, the watermark boost and MGLRU min_ttl
 keep their upstream defaults: turned off, they let a multi-page kernel
 allocation end an app with gigabytes of swap free. Also map DEFAULT_BBR3 to "bbr3".
 
@@ -13,7 +12,7 @@ allocation end an app with gigabytes of swap free. Also map DEFAULT_BBR3 to "bbr
  	  If unsure, say N here.
  
 +config RAYE_DESKTOP_DEFAULTS
-+	bool "Desktop defaults for memory, block and idle"
++	bool "Desktop defaults for memory and block"
 +	default y
 +
  config SCHED_BORE
@@ -68,42 +67,6 @@ allocation end an app with gigabytes of swap free. Also map DEFAULT_BBR3 to "bbr
  	dd->last_dir = DD_WRITE;
  	dd->fifo_batch = fifo_batch;
  	dd->prio_aging_expire = prio_aging_expire;
---- a/drivers/acpi/processor_idle.c
-+++ b/drivers/acpi/processor_idle.c
-@@ -43,8 +43,8 @@
- module_param(max_cstate, uint, 0400);
- static bool nocst __read_mostly;
- module_param(nocst, bool, 0400);
--static bool bm_check_disable __read_mostly;
--module_param(bm_check_disable, bool, 0400);
-+static int bm_check_disable __read_mostly = -1;
-+module_param(bm_check_disable, int, 0400);
- 
- static unsigned int latency_factor __read_mostly = 2;
- module_param(latency_factor, uint, 0644);
-@@ -499,7 +499,7 @@
- {
- 	u32 bm_status = 0;
- 
--	if (bm_check_disable)
-+	if (bm_check_disable > 0)
- 		return 0;
- 
- 	acpi_read_bit_register(ACPI_BITREG_BUS_MASTER_STATUS, &bm_status);
-@@ -1162,6 +1162,13 @@
- 	if (disabled_by_idle_boot_param())
- 		return;
- 
-+#ifdef CONFIG_X86
-+	if (bm_check_disable < 0)
-+		bm_check_disable = IS_ENABLED(CONFIG_RAYE_DESKTOP_DEFAULTS) &&
-+				   boot_cpu_data.x86_vendor == X86_VENDOR_AMD &&
-+				   boot_cpu_data.x86 >= 0x17;
-+#endif
-+
- 	if (!acpi_processor_get_power_info(pr))
- 		pr->flags.power_setup_done = 1;
- 
 --- a/net/ipv4/Kconfig
 +++ b/net/ipv4/Kconfig
 @@ -759,6 +759,7 @@

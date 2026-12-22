@@ -27,7 +27,6 @@ raye-desktop-defaults.patch
     - XanMod (Alexandre Frade): rq_affinity 2, mq-deadline write_expire 1 s
       and no front merges.
     - CachyOS: THP defrag defer+madvise.
-    - Sultan Alsawaf and Eric Naim, in CachyOS: no bus master check on AMD.
 
 Raye
     0001 crash screen, 0002 evdev, 0009 EFI stub, raye-headers-config,
