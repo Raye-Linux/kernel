@@ -21,6 +21,8 @@ for f in "$dir"/linux-modules-*-raye.modaliases; do
     # linux-modules-<name>-<x.y.z>-<abi>-raye -> linux-modules-<name>-raye
     meta=$(printf '%s\n' "$pkg" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+-[^-]+-raye$/-raye/')
     [ "$meta" != "$pkg" ] || { echo "make-index.sh: $pkg is not named after a Raye kernel" >&2; exit 1; }
+    # the name meta/build-meta.sh gives it (see apt_name there)
+    [ "$meta" != linux-modules-broadcom-sta-raye ] || meta=linux-modules-broadcom-wl-raye
     awk -F '\t' -v m="$meta" 'NF == 2 && $1 != "" { print $1 "\t" m "\t" $2 }' "$f"
     found=yes
 done | sort -u

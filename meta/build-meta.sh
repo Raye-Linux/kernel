@@ -43,6 +43,10 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 
 # meta <package> <version> <depends> <description> [extra control lines]
+# apt name of driver $1. raye-base before 1.0.48 asks for broadcom-sta by
+# itself, also on cards a free driver runs: it must not find it
+apt_name() { case $1 in broadcom-sta) echo broadcom-wl ;; *) echo "$1" ;; esac; }
+
 meta() {
     p=$1 v=$2 d=$3 desc=$4 extra=${5:-}
     root=$work/$p
@@ -59,7 +63,7 @@ meta() {
         echo "Description: $desc"
         echo " This package depends on the newest Raye kernel build, so that"
         echo " updates bring each new Raye kernel in next to the one in use."
-        case $p in *-broadcom-sta*)
+        case $p in *-broadcom-wl*)
             echo " ."
             echo " This is Broadcom's own closed driver: some of the processor protections of"
             echo " the kernel do not cover it. A USB Wi-Fi adapter or a cable avoids it." ;;
@@ -101,7 +105,7 @@ EOF
 # own, installed only by "raye-apt-v3 enable" on a PC that opted in:
 #   raye-kernel-v3                       image and headers
 #   raye-kernel-v3-nvidia-<branch>       NVIDIA's modules for it
-#   raye-kernel-v3-modules-<name>        an out-of-tree driver (broadcom-sta) for it
+#   raye-kernel-v3-modules-<name>        an out-of-tree driver (broadcom-wl) for it
 case $rel in
     *v3-raye)
         meta raye-kernel-v3 "$kver" "$ipkg (= $kver), linux-headers-$rel (= $kver)" \
@@ -115,7 +119,7 @@ case $rel in
             name=${npkg#linux-modules-}; name=${name%-"$rel"}
             case $name in
                 nvidia-*) mname=raye-kernel-v3-$name ;;
-                *) mname=raye-kernel-v3-modules-$name ;;
+                *) mname=raye-kernel-v3-modules-$(apt_name "$name") ;;
             esac
             meta "$mname" "$kver" "$npkg (= $(dpkg-deb -f "$nv" Version))" \
                 "$name kernel modules for the Raye x86-64-v3 kernel"
@@ -139,7 +143,7 @@ for nv in "$@"; do
             name=${npkg#linux-modules-}; name=${name%-"$rel"}
             opkgver=$(dpkg-deb -f "$nv" Version)       # 6.30.223.271-29ubuntu1+raye1
             over=${opkgver%+raye*}
-            meta "linux-modules-$name-raye" "$kver+${over%%-*}+raye2" "$npkg (= $opkgver)" \
+            meta "linux-modules-$(apt_name "$name")-raye" "$kver+${over%%-*}" "$npkg (= $opkgver)" \
                 "$name kernel modules for the newest Raye kernel"
             continue ;;
         *) die "$nv is not kernel modules for $rel ($npkg)" ;;

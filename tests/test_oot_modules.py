@@ -60,10 +60,10 @@ def test_the_metapackage_follows_the_kernel_and_never_provides_the_dkms_source(t
     out = tmp_path / "out"
     subprocess.run(["sh", META, str(out), image, headers, wl], check=True)
     built = {p.split("_")[0]: str(out / p) for p in os.listdir(out)}
-    p = built["linux-modules-broadcom-sta-raye"]
+    p = built["linux-modules-broadcom-wl-raye"]
     assert field(p, "Depends") == f"linux-modules-broadcom-sta-{REL} (= {BSTA}+raye1)"
     assert field(p, "Provides") == ""
-    assert field(p, "Version") == f"{KVER}+6.30.223.271+raye2"
+    assert field(p, "Version") == f"{KVER}+6.30.223.271"
     assert "closed driver" in field(p, "Description")
     assert "closed driver" not in field(built.get("linux-raye", image), "Description")
 
@@ -73,7 +73,7 @@ def test_the_index_names_the_metapackage_and_matches_a_real_card(tmp_path):
         "pci:v000014E4d000043A0sv*sd*bc*sc*i*\twl\n")
     r = subprocess.run(["sh", INDEX, str(tmp_path)], capture_output=True, text=True, check=True)
     rows = [l.split("\t") for l in r.stdout.splitlines() if not l.startswith("#")]
-    assert rows == [["pci:v000014E4d000043A0sv*sd*bc*sc*i*", "linux-modules-broadcom-sta-raye", "wl"]]
+    assert rows == [["pci:v000014E4d000043A0sv*sd*bc*sc*i*", "linux-modules-broadcom-wl-raye", "wl"]]
     # a BCM4360 as sysfs shows it
     card = "pci:v000014E4d000043A0sv0000106Bsd00000117bc02sc80i00"
     assert fnmatch.fnmatchcase(card, rows[0][0])

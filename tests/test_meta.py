@@ -163,7 +163,7 @@ def test_the_v3_kernel_never_takes_the_generic_metapackage_names(built_v3):
     # linux-raye and its siblings keep following the generic kernel, which
     # starts on every PC; the v3 kernel is only reached through its own names
     assert set(built_v3) == {"raye-kernel-v3", "raye-kernel-v3-nvidia-580-open",
-                             "raye-kernel-v3-modules-broadcom-sta"}
+                             "raye-kernel-v3-modules-broadcom-wl"}
 
 
 def test_raye_kernel_v3_pulls_image_and_headers_of_this_build(built_v3):
@@ -177,7 +177,7 @@ def test_the_v3_module_metapackages_pull_only_their_own_modules(built_v3):
     nv = built_v3["raye-kernel-v3-nvidia-580-open"]
     assert field(nv, "Depends") == f"linux-modules-nvidia-580-open-{V3REL} (= {NVVER}+raye1)"
     assert field(nv, "Provides") == ""
-    wl = built_v3["raye-kernel-v3-modules-broadcom-sta"]
+    wl = built_v3["raye-kernel-v3-modules-broadcom-wl"]
     assert field(wl, "Depends") == \
         f"linux-modules-broadcom-sta-{V3REL} (= 6.30.223.271-29ubuntu1+raye1)"
     assert field(wl, "Provides") == ""
@@ -223,7 +223,7 @@ def test_apt_installs_the_out_of_tree_driver_of_two_kernels(tmp_path, published)
                  conflicts="broadcom-sta-dkms")
         out = tmp_path / f"out-{rel}"
         subprocess.run(["sh", SCRIPT, str(out), image, headers, wl], check=True)
-        debs.append((wl, str(next(out.glob("linux-modules-broadcom-sta-raye_*.deb")))))
+        debs.append((wl, str(next(out.glob("linux-modules-broadcom-wl-raye_*.deb")))))
     for d in ("etc/apt", "state/lists/partial", "cache/archives/partial"):
         (tmp_path / "apt" / d).mkdir(parents=True)
     (tmp_path / "apt/status").write_text("")
@@ -235,10 +235,13 @@ def test_apt_installs_the_out_of_tree_driver_of_two_kernels(tmp_path, published)
     assert r.stdout.count("Inst ") == len(wanted)
 
 
-def test_the_corrected_driver_metapackage_is_newer_than_the_published_one(tmp_path):
+def test_an_older_raye_base_cannot_find_the_driver_by_itself(tmp_path):
+    """before 1.0.48 it asks for linux-modules-broadcom-sta-raye, also on a BCM4313 that brcmsmac runs"""
     image, headers = deb(tmp_path, f"linux-image-{REL}", KVER), deb(tmp_path, f"linux-headers-{REL}", KVER)
     wl = deb(tmp_path, f"linux-modules-broadcom-sta-{REL}", "6.30.223.271-29ubuntu1+raye1")
     subprocess.run(["sh", SCRIPT, str(tmp_path / "out"), image, headers, wl], check=True)
-    meta = str(next((tmp_path / "out").glob("linux-modules-broadcom-sta-raye_*.deb")))
-    assert field(meta, "Provides") == ""
-    subprocess.run(["dpkg", "--compare-versions", field(meta, "Version"), "gt", f"{KVER}+6.30.223.271"], check=True)
+    names = [p.name.split("_")[0] for p in (tmp_path / "out").iterdir()]
+    assert "linux-modules-broadcom-wl-raye" in names
+    assert "linux-modules-broadcom-sta-raye" not in names
+    meta = str(next((tmp_path / "out").glob("linux-modules-broadcom-wl-raye_*.deb")))
+    assert field(meta, "Provides") == "" and field(meta, "Replaces") == ""
