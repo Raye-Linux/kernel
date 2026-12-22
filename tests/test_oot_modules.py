@@ -64,6 +64,8 @@ def test_the_metapackage_follows_the_kernel_and_never_provides_the_dkms_source(t
     assert field(p, "Depends") == f"linux-modules-broadcom-sta-{REL} (= {BSTA}+raye1)"
     assert field(p, "Provides") == ""
     assert field(p, "Version") == f"{KVER}+6.30.223.271+raye2"
+    assert "closed driver" in field(p, "Description")
+    assert "closed driver" not in field(built.get("linux-raye", image), "Description")
 
 
 def test_the_index_names_the_metapackage_and_matches_a_real_card(tmp_path):
@@ -75,6 +77,21 @@ def test_the_index_names_the_metapackage_and_matches_a_real_card(tmp_path):
     # a BCM4360 as sysfs shows it
     card = "pci:v000014E4d000043A0sv0000106Bsd00000117bc02sc80i00"
     assert fnmatch.fnmatchcase(card, rows[0][0])
+
+
+def test_a_card_the_kernel_tree_drives_is_not_in_the_list(tmp_path):
+    """brcmsmac runs the BCM4313: the closed driver never replaces it by itself"""
+    s = text()
+    free = s.split('free="', 1)[1].split('"', 1)[0].split()
+    assert free == ["14E44313", "14E44727"]
+    start = s.index("    sed 's/#.*//' \"$work/s/$ids\"")
+    pipe = s[start:s.index('> "$patterns"', start)]
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s" / "ids").write_text("14e44313 # x\n14e443a0\n14e44727\n")
+    r = subprocess.run(["sh", "-euc", pipe], capture_output=True, text=True, check=True,
+                       env={"PATH": os.environ["PATH"], "work": str(tmp_path), "ids": "ids",
+                            "free": " ".join(free), "modules": "wl"}, cwd=tmp_path)
+    assert r.stdout == "pci:v000014E4d000043A0sv*sd*bc*sc*i*\twl\n"
 
 
 def test_raye_patches_go_on_after_the_dkms_ones():

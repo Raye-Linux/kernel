@@ -36,13 +36,21 @@ say() { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 # recipe <dkms package>: sets name (package part), modules (built .ko
 # names), ids (file in the source package listing the PCI/USB ids Raye
 # installs it for, "vvvvdddd" one per line, # comments; empty = every
-# alias of the modules) and desc
+# alias of the modules), free (ids of that list a driver of the kernel
+# tree runs: never installed by itself for them), desc and limit (what
+# the package description warns about)
 recipe() {
+    free='' limit=''
     case $1 in
         broadcom-sta-dkms)
             name=broadcom-sta modules=wl
             ids=usr/share/broadcom-sta/broadcom-sta.ids
-            desc="Broadcom STA Wi-Fi driver (BCM4313, BCM4352, BCM4360, BCM43142 and more)" ;;
+            # BCM4313: brcmsmac, with its firmware in linux-firmware
+            free="14E44313 14E44727"
+            desc="Broadcom STA Wi-Fi driver (BCM4352, BCM4360, BCM43142 and more)"
+            limit=" .
+ This is Broadcom's own closed driver: some of the processor protections of
+ the kernel do not cover it. A USB Wi-Fi adapter or a cable avoids it." ;;
         *) return 1 ;;
     esac
 }
@@ -114,6 +122,7 @@ if [ -n "$ids" ]; then
     [ -r "$work/s/$ids" ] || die "no $ids in $source_deb"
     grep -q '^pci:' "$work/aliases" || die "$modules has no PCI alias, the ids cannot be its"
     sed 's/#.*//' "$work/s/$ids" | tr 'a-f' 'A-F' | grep -E '^[0-9A-F]{8}$' |
+        grep -vxF "$(printf '%s\n' ${free:-none})" |
         sed "s/^\(....\)\(....\)\$/pci:v0000\1d0000\2sv*sd*bc*sc*i*\t$modules/" > "$patterns"
 else
     cp "$work/aliases" "$patterns"
@@ -140,7 +149,8 @@ Conflicts: $spkg
 Description: $desc for the Raye kernel $rel
  Built for the Raye kernel $rel and signed with the Raye module key, so
  it loads with Secure Boot on and no key of the computer's own has to be
- enrolled.
+ enrolled.${limit:+
+$limit}
 CTL
 for s in postinst postrm; do
     printf '#!/bin/sh\nset -e\nif [ -d /lib/modules/%s ]; then depmod -a %s || true; fi\n' "$rel" "$rel" > "$root/DEBIAN/$s"

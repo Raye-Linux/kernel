@@ -59,6 +59,11 @@ meta() {
         echo "Description: $desc"
         echo " This package depends on the newest Raye kernel build, so that"
         echo " updates bring each new Raye kernel in next to the one in use."
+        case $p in *-broadcom-sta*)
+            echo " ."
+            echo " This is Broadcom's own closed driver: some of the processor protections of"
+            echo " the kernel do not cover it. A USB Wi-Fi adapter or a cable avoids it." ;;
+        esac
     } > "$root/DEBIAN/control"
     printf 'Raye Linux metapackage. See /usr/share/doc/linux-raye.\n' > "$root/usr/share/doc/$p/README"
     # One package owns the GRUB setting even with several images installed.
