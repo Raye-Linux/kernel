@@ -22,15 +22,9 @@ Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora
     steamdeck.patch. The Kconfig and Makefile lines are Raye's. Raye first
     took these drivers from XanMod (Alexandre Frade).
 
-raye-desktop-defaults.patch
-    The code is Raye's, the choices are not. They came to Raye from:
-    - XanMod (Alexandre Frade): rq_affinity 2, mq-deadline write_expire 1 s
-      and no front merges.
-    - CachyOS: THP defrag defer+madvise.
-
 Raye
     0001 crash screen, 0002 evdev, 0009 EFI stub, raye-headers-config,
-    secure-boot-lockdown, module-signing-key, x86-64-v3.
+    secure-boot-lockdown, module-signing-key, x86-64-v3, tcp-default-bbr3.
 
 backports-*.patch: fixes from Linux 7.4, each with its upstream commit
     Raye changed only what 7.3 needed; those patches say so.

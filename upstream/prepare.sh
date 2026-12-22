@@ -35,7 +35,7 @@ case ${TUNING:-raye} in
         # the same kernel without the Raye scheduler, I/O, TCP and default
         # changes: the other half of an A/B measurement, never shipped
         patches=$(printf '%s\n' "$patches" | grep -v -e /bore.patch -e /adios.patch \
-            -e /poc-selector.patch -e /bbr3.patch -e /raye-desktop-defaults.patch)
+            -e /poc-selector.patch -e /bbr3.patch -e /tcp-default-bbr3.patch)
         flavour=rayebase ;;
     *) die "TUNING must be raye or baseline" ;;
 esac

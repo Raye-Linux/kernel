@@ -11,7 +11,7 @@ patches/bore.patch
 patches/adios.patch
 patches/poc-selector.patch
 patches/bbr3.patch
-patches/raye-desktop-defaults.patch
+patches/tcp-default-bbr3.patch
 patches/backports-audio.patch
 patches/backports-platform.patch
 patches/backports-input.patch

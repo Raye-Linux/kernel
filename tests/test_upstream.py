@@ -59,13 +59,17 @@ def test_series_applies_in_order(tmp_path, additional):
         assert result.returncode == 0, f"{patch.name}\n{result.stdout.decode()}\n{result.stderr.decode()}"
 
 
-def test_desktop_defaults_keep_upstream_memory_defaults():
+def test_memory_and_block_keep_their_upstream_defaults():
     # 2026-12-18: proactive compaction 0, watermark boost 0 and MGLRU
     # min_ttl 1 s let an order-3 kernel allocation end an app with 4.6 GB
-    # of swap free on a 16 GB PC; raye-base sets the upstream values too
-    text = (UPSTREAM / "patches" / "raye-desktop-defaults.patch").read_text()
-    for path in ("mm/compaction.c", "mm/page_alloc.c", "mm/vmscan.c"):
+    # of swap free on a 16 GB PC. 2026-12-22: rq_affinity 2, write_expire
+    # 1 s, no front merges and THP defer+madvise gave no measured gain
+    names = [line for line in (UPSTREAM / "series").read_text().split() if line.endswith(".patch")]
+    text = "".join((UPSTREAM / name).read_text() for name in names)
+    for path in ("mm/compaction.c", "mm/page_alloc.c", "mm/vmscan.c", "mm/huge_memory.c",
+                 "block/mq-deadline.c", "include/linux/blkdev.h"):
         assert f"+++ b/{path}" not in text, path
+    assert "RAYE_DESKTOP_DEFAULTS" not in (UPSTREAM / "sauce.config").read_text()
 
 
 def test_upstream_config_pins_scheduler_scx_and_power_options():
