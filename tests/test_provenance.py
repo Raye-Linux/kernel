@@ -70,3 +70,15 @@ def test_credits_names_every_patch_and_author(patch):
     aliases = {"Masahito S": "Masahito Suzuki"}
     assert short in credits
     assert [a for a in authors(patch) if aliases.get(a, a) not in credits] == []
+
+
+def test_no_patch_from_cachyos_tree():
+    folder = os.path.join(REPO, "patches")
+    named = [f for f in sorted(os.listdir(folder))
+             if any(re.search("cachyos", l, re.I) for l in distro_lines(os.path.join(folder, f)))]
+    assert named == []
+
+
+def test_the_7_0_build_takes_v4l2loopback_from_its_authors():
+    with open(os.path.join(REPO, "build.sh"), encoding="utf-8") as f:
+        assert '"$here/upstream/patches/v4l2loopback.patch"' in f.read()

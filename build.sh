@@ -124,7 +124,7 @@ if [ -n "$upstream" ]; then
 else
     say "Getting Ubuntu's kernel source $version and its build tools"
     DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -q "linux=$version" >/dev/null
-    patches=$(ls "$here"/patches/*.patch; [ -z "$extra_patches" ] || printf '%s\n' "$extra_patches")
+    patches=$(ls "$here"/patches/*.patch "$here/upstream/patches/v4l2loopback.patch"; [ -z "$extra_patches" ] || printf '%s\n' "$extra_patches")
 fi
 # a tree of another version, patched with another set (an experiment), or
 # left half patched by a run that stopped on a patch, is unpacked again

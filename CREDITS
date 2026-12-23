@@ -111,6 +111,21 @@ A commit after CachyOS or XanMod is the one in that project's kernel tree.
     Alexandre Frade, XanMod 9864e47792e5.
 0012 mq-deadline, no front merges
     Alexandre Frade, XanMod 4ada45465ab3.
+0019, 0020, 0021, 0022 Steam Deck
+    Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora, and
+    Alexandre Frade, XanMod.
+0023 netfilter, CVE-2026-139281
+    Jérémy Jean, Linux 48d522b65fb0. Raye moved it to Ubuntu's 7.0.
+
+Removed on 2026-12-23
+---------------------
+
+Six more patches, 0013 to 0018, came from the CachyOS kernel tree. The Raye
+7.0 packages built before that day (the last is 7.0.0-44.44+raye5) hold them.
+The 7.3.8+raye1 packages make the choices of 0010 to 0017 too, in code
+written again for Raye (raye-desktop-defaults.patch); later 7.3 sources do
+not. All of it is in the git history. GPL-2.0.
+
 0013 no proactive compaction
     Sultan Alsawaf, CachyOS 360610559d54.
 0014 no watermark boosting
@@ -121,15 +136,11 @@ A commit after CachyOS or XanMod is the one in that project's kernel tree.
     Eric Naim, CachyOS 98978ed26646.
 0017 no bus master check on AMD
     Sultan Alsawaf, CachyOS 352361a1cc01, and Eric Naim, CachyOS
-    6febf5851693. Raye joined the two and moved them to 7.0.0-44.44.
+    6febf5851693.
 0018 v4l2loopback
-    The v4l2loopback authors named above; put in the tree by Peter Jung,
-    CachyOS 93ff52708be5.
-0019, 0020, 0021, 0022 Steam Deck
-    Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora, and
-    Alexandre Frade, XanMod.
-0023 netfilter, CVE-2026-139281
-    Jérémy Jean, Linux 48d522b65fb0. Raye moved it to Ubuntu's 7.0.
+    The v4l2loopback authors; put in the tree by Peter Jung, CachyOS
+    93ff52708be5. upstream/patches/v4l2loopback.patch, from the authors
+    themselves, takes its place.
 
 Test patches that are not in the kernel (experiments/)
 ------------------------------------------------------

@@ -4,6 +4,10 @@ Raye maintains this set: it chooses the patches, moves them to each new
 kernel and tests them. Most were written by other people. `CREDITS` names
 the author, the origin and the licence of each one.
 
+This page describes the 7.0 packages people have. On 2026-12-23 patches
+`0013` to `0018`, from the CachyOS tree, were removed from `patches/`; the
+packages built before still hold them. Raye now ships 7.3 (`kernel-7.3.md`).
+
 The V1 kernel is still Ubuntu's (7.0.0-44.44, the newest in resolute on
 2026-11-25) with Ubuntu's configuration. On top of the Raye patches
 (crash screen, evdev, packaging, RGBA8888, quiet EFI stub) it carries

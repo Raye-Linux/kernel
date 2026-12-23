@@ -42,5 +42,5 @@ Until a protected game's publisher and Epic accept the Raye signing key, a prote
 list means for any other key: EAC v2 wants every enrolled MOK to be
 well known, because the kernel trusts all of them for modules. A DKMS
 module signed with a key made on the computer (and that key enrolled)
-is exactly that. Hence v4l2loopback in the tree (`patches/0018`) and the
+is exactly that. Hence v4l2loopback in the tree (`upstream/patches/v4l2loopback.patch`) and the
 NVIDIA modules built and signed here.

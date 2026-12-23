@@ -20,7 +20,7 @@ REPO = os.path.dirname(HERE)
 PATCHES = sorted(
     os.path.join(REPO, "patches", f)
     for f in os.listdir(os.path.join(REPO, "patches"))
-    if f.endswith(".patch"))
+    if f.endswith(".patch")) + [os.path.join(REPO, "upstream", "patches", "v4l2loopback.patch")]
 CONFIG = os.path.join(REPO, "config", "raye.config")
 from conftest import HOW, kernel_tree
 
@@ -55,9 +55,12 @@ def test_patch_says_what_it_does(patch):
     assert touched_files(patch), "no file changed"
 
 
-def test_patches_numbered_without_gaps():
-    numbers = [int(os.path.basename(p)[:4]) for p in PATCHES]
-    assert numbers == list(range(1, len(numbers) + 1))
+def test_patch_numbers():
+    # 0013 to 0018 were removed on 2026-12-23; a number is never used again
+    # (CREDITS names patches by number)
+    numbers = [int(os.path.basename(p)[:4]) for p in PATCHES[:-1]]
+    assert len(set(numbers)) == len(numbers)
+    assert not set(numbers) & set(range(13, 19))
 
 
 def test_config_fragment_is_well_formed():
