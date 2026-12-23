@@ -1,13 +1,18 @@
-# V1: the patches taken from CachyOS and XanMod
+# Raye's kernel patches, V1
+
+Raye maintains this set: it chooses the patches, moves them to each new
+kernel and tests them. Most were written by other people. `CREDITS` names
+the author, the origin and the licence of each one.
 
 The V1 kernel is still Ubuntu's (7.0.0-44.44, the newest in resolute on
 2026-11-25) with Ubuntu's configuration. On top of the Raye patches
 (crash screen, evdev, packaging, RGBA8888, quiet EFI stub) it carries
-BORE and a short list of desktop changes taken from CachyOS and XanMod.
+BORE and a short list of desktop changes. Their authors published them in
+the CachyOS and XanMod kernels.
 Each one applies to Ubuntu's tree with `patch --fuzz=0 --forward`, the
 flags `build.sh` uses (`tests/test_patches.py` checks it against the
 files `fetch-sources.sh 7.0.0-44.44` fetches). All are GPL-2.0, like
-Linux; each patch header names the commit and the author.
+Linux; `CREDITS` names the commit and the author.
 
 ## The scheduler: one
 
@@ -21,19 +26,19 @@ the same decisions BORE makes, and two sets of rules on one decision
 give numbers nobody can explain. sched_ext (scx_lavd in game mode) still
 replaces all of it while a game runs.
 
-## Taken
+## In the set
 
-| Patch | From | What it changes |
+| Patch | Author and origin | What it changes |
 |---|---|---|
-| `0010` block: complete I/O on the submitting CPU | XanMod 7.0 | `rq_affinity` 2 by default (`/sys/block/*/queue/rq_affinity`) |
-| `0011` mq-deadline: writes wait 1 s, not 5 | XanMod 7.0 | SATA SSDs; `iosched/write_expire` |
-| `0012` mq-deadline: no front merges | XanMod 7.0 | `iosched/front_merges` 0 |
-| `0013` no proactive compaction | CachyOS 360610559d54 (Sultan Alsawaf) | `vm.compaction_proactiveness` 20 -> 0 |
-| `0014` no watermark boosting | CachyOS c21d3834d324 (Sultan Alsawaf) | `vm.watermark_boost_factor` 15000 -> 0 |
-| `0015` THP defrag defer+madvise | CachyOS 99c7d3b3ffc8 | `transparent_hugepage/defrag` madvise -> defer+madvise |
-| `0016` MGLRU protects the last 100 ms | CachyOS 98978ed26646 (Eric Naim) | `lru_gen/min_ttl_ms` 0 -> 100 from the first instant; raye-base's `raye-mglru.conf` then sets 1000 on an installed Raye (measured in a VM: 1000) |
-| `0017` no bus master check on AMD | CachyOS 352361a1cc01 + 6febf5851693 (Sultan Alsawaf, Eric Naim) | AMD idle power, as `processor.bm_check_disable=1` |
-| `0018` v4l2loopback in the tree | CachyOS 93ff52708be5 (Peter Jung; v4l2loopback by its authors) | OBS virtual camera, signed with the kernel |
+| `0010` block: complete I/O on the submitting CPU | Alexandre Frade, XanMod 30db2fc23e6c | `rq_affinity` 2 by default (`/sys/block/*/queue/rq_affinity`) |
+| `0011` mq-deadline: writes wait 1 s, not 5 | Alexandre Frade, XanMod 9864e47792e5 | SATA SSDs; `iosched/write_expire` |
+| `0012` mq-deadline: no front merges | Alexandre Frade, XanMod 4ada45465ab3 | `iosched/front_merges` 0 |
+| `0013` no proactive compaction | Sultan Alsawaf, CachyOS 360610559d54 | `vm.compaction_proactiveness` 20 -> 0 |
+| `0014` no watermark boosting | Sultan Alsawaf, CachyOS c21d3834d324 | `vm.watermark_boost_factor` 15000 -> 0 |
+| `0015` THP defrag defer+madvise | Jan Alexander Steffens (heftig), CachyOS 99c7d3b3ffc8 | `transparent_hugepage/defrag` madvise -> defer+madvise |
+| `0016` MGLRU protects the last 100 ms | Eric Naim, CachyOS 98978ed26646 | `lru_gen/min_ttl_ms` 0 -> 100 from the first instant; raye-base's `raye-mglru.conf` then sets 1000 on an installed Raye (measured in a VM: 1000) |
+| `0017` no bus master check on AMD | Sultan Alsawaf and Eric Naim, CachyOS 352361a1cc01 + 6febf5851693 | AMD idle power, as `processor.bm_check_disable=1` |
+| `0018` v4l2loopback in the tree | the v4l2loopback authors; put in the tree by Peter Jung, CachyOS 93ff52708be5 | OBS virtual camera, signed with the kernel |
 
 Every one of them is a default that a sysctl, a sysfs file or a module
 parameter sets back, without a rebuild:

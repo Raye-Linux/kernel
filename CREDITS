@@ -1,5 +1,12 @@
-Who wrote what in the Raye kernel
-=================================
+Who wrote what in Raye's kernel patches
+=======================================
+
+"Raye's kernel patches" is the name of the set, because Raye maintains it:
+Raye chooses the patches, moves them to each new kernel and tests them. The
+name does not say that Raye wrote them. The authors are below.
+
+Licence: GPL-2.0, like Linux, for every patch. The drivers in steamdeck.patch
+and in 0019 to 0022, and v4l2loopback, are GPL-2.0 or later.
 
 The Raye kernel is Linux, by Linus Torvalds and the kernel developers
 (kernel.org), under GPL-2.0. This file names the people behind the patches in
@@ -22,9 +29,17 @@ Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora
     steamdeck.patch. The Kconfig and Makefile lines are Raye's. Raye first
     took these drivers from XanMod (Alexandre Frade).
 
+Kenny Levinsen
+    0002 evdev: "input/evdev: Use call_rcu when detaching client", carried by
+    the Zen and XanMod kernels. Raye's file makes the same change.
+
+Alexandre Frade (XanMod)
+    raye-headers-config: the idea, "Re-add .config file required to sign
+    external modules" (XanMod 2873cc8d62d0). The line in the file is Raye's.
+
 Raye
-    0001 crash screen, 0002 evdev, 0009 EFI stub, raye-headers-config,
-    secure-boot-lockdown, module-signing-key, x86-64-v3, tcp-default-bbr3.
+    0001 crash screen, 0009 EFI stub, secure-boot-lockdown,
+    module-signing-key, x86-64-v3, tcp-default-bbr3.
 
 backports-*.patch: fixes from Linux 7.4, 7.5 and the maintainers' trees
     Each names its commit. Raye changed only what 7.3 needed; those patches
@@ -68,5 +83,64 @@ Detsyk, Vikas Kumawat, Viktor Sharha, Volodymyr Lurin, Walid Elonok,
 wangdicheng, William Alberto Jimenez Muñoz, Xiuqi Xu, yinguobing, Zhang
 Heng, Zicheng Hao.
 
-The older 7.0 series in patches/ names its sources in each patch and in
-docs/cachyos-xanmod-v1.md.
+The 7.0 series (patches/)
+-------------------------
+
+A commit after CachyOS or XanMod is the one in that project's kernel tree.
+
+0001 crash screen
+    Raye.
+0002 evdev, close without waiting
+    Kenny Levinsen, see above.
+0003 .config in the headers package
+    Idea: Alexandre Frade, XanMod 2873cc8d62d0. Raye's file does it in
+    another place.
+0004 -dbg package only on request
+    Alexandre Frade, XanMod da6b2b23888c.
+0005 BORE scheduler
+    Masahito Suzuki (github.com/firelzrd/bore-scheduler).
+0006 igh-ecat warning flag
+    Raye.
+0007, 0008 RGBA8888 on AMD
+    Harry Wentland, AMD. Raye found them in the Solus packages.
+0009 EFI stub, full TPM event log
+    Raye.
+0010 complete I/O on the submitting CPU
+    Alexandre Frade, XanMod 30db2fc23e6c.
+0011 mq-deadline, writes wait one second
+    Alexandre Frade, XanMod 9864e47792e5.
+0012 mq-deadline, no front merges
+    Alexandre Frade, XanMod 4ada45465ab3.
+0013 no proactive compaction
+    Sultan Alsawaf, CachyOS 360610559d54.
+0014 no watermark boosting
+    Sultan Alsawaf, CachyOS c21d3834d324.
+0015 THP defrag defer+madvise
+    Jan Alexander Steffens (heftig), CachyOS 99c7d3b3ffc8.
+0016 MGLRU protects the last 100 ms
+    Eric Naim, CachyOS 98978ed26646.
+0017 no bus master check on AMD
+    Sultan Alsawaf, CachyOS 352361a1cc01, and Eric Naim, CachyOS
+    6febf5851693. Raye joined the two and moved them to 7.0.0-44.44.
+0018 v4l2loopback
+    The v4l2loopback authors named above; put in the tree by Peter Jung,
+    CachyOS 93ff52708be5.
+0019, 0020, 0021, 0022 Steam Deck
+    Andrey Smirnov, Valve; sent on by Cristian Ciocaltea, Collabora, and
+    Alexandre Frade, XanMod.
+0023 netfilter, CVE-2026-139281
+    Jérémy Jean, Linux 48d522b65fb0. Raye moved it to Ubuntu's 7.0.
+
+Test patches that are not in the kernel (experiments/)
+------------------------------------------------------
+
+blk-wbt-2ms
+    Alexandre Frade, XanMod 9dc44341ce90.
+rwsem-spin-faster
+    Arjan van de Ven, 6e449a8e9c2a.
+mm-working-set-protection
+    Masahito Suzuki, cbcd71f70ea1.
+dm-crypt-in-place
+    Same idea as Steven Barrett's in the Zen kernel, c782b4ba9196.
+sched-base-slice-unscaled
+    Same idea as Alexandre Frade's in XanMod, cdcc212d2028.

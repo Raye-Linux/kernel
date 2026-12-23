@@ -26,7 +26,7 @@
 # it when the kernel changes on the same Ubuntu version, or apt sees
 # nothing new to install. 1 was the GCC build without BORE, 3 the first
 # with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number),
-# 4 the V1 kernel: CachyOS and XanMod patches, new Raye keys, EAC v2 checks,
+# 4 the V1 kernel: more desktop patches (CREDITS), new Raye keys, EAC v2 checks,
 # 5 localized crash screens, 6 Ubuntu 48.48 and the CVE-2026-139281 fix.
 #
 # Output: ./out/*.deb

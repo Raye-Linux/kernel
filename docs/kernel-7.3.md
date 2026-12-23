@@ -50,8 +50,8 @@ Test builds should use a separate signing identity enrolled only on test devices
 
 ## The Raye series (upstream/series)
 
-Every patch file is Raye's or its original author's; `CREDITS` names them
-all, also where a choice first came from CachyOS or XanMod.
+These are Raye's kernel patches: Raye maintains the set. Each patch belongs
+to its author; `CREDITS` names them all, with origin and licence.
 `tests/test_provenance.py` refuses a patch file that came through a
 distribution, and one that `CREDITS` does not name.
 
