@@ -12,8 +12,6 @@ REPO = os.path.dirname(HERE)
 CHECK = os.path.join(REPO, "tools", "cve-check")
 BUILD = os.path.join(REPO, "build.sh")
 REASM = "net/ipv6/netfilter/nf_conntrack_reasm.c"
-PATCH = os.path.join(
-    REPO, "patches", "0023-netfilter-nf_conntrack-avoid-truncating-IPv6-nexthdr-offset.patch")
 
 
 def tree(tmp_path, offset_type):
@@ -42,12 +40,6 @@ def test_fixed_tree_passes(tmp_path):
 def test_missing_file_is_refused(tmp_path):
     # a check that cannot find what it checks must not pass
     assert run(tmp_path).returncode == 1
-
-
-def test_the_series_carries_the_fix():
-    with open(PATCH, encoding="utf-8") as f:
-        text = f.read()
-    assert "-\tu8 prev_nhoff" in text and "+\tint prev_nhoff" in text
 
 
 def test_renamed_offset_is_refused(tmp_path):

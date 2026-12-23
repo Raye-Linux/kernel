@@ -34,6 +34,15 @@ const struct font_desc *find_font(const char *name)
 	return NULL;
 }
 
+/* both fonts here have 256 glyphs */
+const unsigned char *font_data_glyph_buf(font_data_t *fd, unsigned int width,
+					 unsigned int vpitch, unsigned int c)
+{
+	if (c >= 256)
+		return NULL;
+	return font_data_buf(fd) + font_glyph_size(width, vpitch) * c;
+}
+
 const struct font_desc *get_default_font(int xres, int yres,
 					 unsigned long *font_w,
 					 unsigned long *font_h)

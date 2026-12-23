@@ -3,7 +3,7 @@
 #
 #   ./fetch-sources.sh --list                 what the tests read, one per line
 #   ./fetch-sources.sh --have                 exit 0 when they are fetched
-#   ./fetch-sources.sh 7.0.0-42.42            fetch them at that Ubuntu tag
+#   ./fetch-sources.sh 7.3.10                 fetch them at that Linux version
 #   ./fetch-sources.sh --from /path/to/linux  copy them from a tree you have
 #   ./fetch-sources.sh --into DIR             where to put them
 #                                             (default ~/.cache/raye/kernel-src)
@@ -16,11 +16,11 @@
 # a resolute machine with deb-src. Nobody pays that to read a patch, so
 # the nine skipped on every run, inside a green suite, for months.
 #
-# They do not need a tree. Measured: between them they read ELEVEN files,
+# They do not need a tree. Measured: between them they read a dozen files,
 # about 230 kB. That is the whole requirement, and it fits in a curl.
 #
 # The list is DERIVED, never written down here: from the "+++ b/" lines
-# of patches/*.patch (minus the files a patch creates, which do not exist
+# of upstream/patches/0*.patch (minus the files a patch creates, which do not exist
 # upstream) and from the $tree/... paths of tests/panic-sim/run.sh. A list
 # typed into this script would go stale the first time a patch touched a
 # new file, and the tree would be quietly incomplete.
@@ -36,7 +36,7 @@ from=
 cache=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
 into=${cache:-/var/tmp/raye-src}/raye/kernel-src
 version=
-GIT=${RAYE_KERNEL_GIT:-https://git.launchpad.net/~ubuntu-kernel/ubuntu/+source/linux/+git/resolute/plain}
+GIT=${RAYE_KERNEL_GIT:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain}
 
 die() { echo "$0: $*" >&2; exit 1; }
 say() { printf '==> %s\n' "$*"; }
@@ -47,7 +47,7 @@ wanted_files() {
     awk '
         /^--- / { new = ($2 == "/dev/null") }
         /^\+\+\+ b\// { sub(/^\+\+\+ b\//, ""); sub(/\t.*/, ""); if (!new) print }
-    ' "$here"/patches/*.patch
+    ' "$here"/upstream/patches/0*.patch
     # panic-sim: the paths it copies out of the tree
     grep -oE '\$tree/[A-Za-z0-9_/.+-]+' "$here/tests/panic-sim/run.sh" |
         sed 's|^\$tree/||'
@@ -67,7 +67,7 @@ while [ $# -gt 0 ]; do
             exit 0
         fi
         echo "nine tests read the kernel source: kernel/fetch-sources.sh" \
-             "<ubuntu version> fetches the eleven files they need (~230 kB," \
+             "<linux version> fetches the few files they need (~230 kB," \
              "no build)" >&2
         exit 1 ;;
     --from) from=${2:?--from needs a directory}; shift 2 ;;
@@ -79,10 +79,10 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$from" ] || [ -n "$version" ] ||
-    die "give the Ubuntu kernel version build.sh builds (e.g. 7.0.0-42.42),
+    die "give the Linux version build.sh builds (upstream/sources.sh),
     or --from a source tree you already have. --list says what is read."
 
-if [ -n "$version" ]; then stamp_want=Ubuntu-$version; else stamp_want=from:$from; fi
+if [ -n "$version" ]; then stamp_want=Linux-$version; else stamp_want=from:$from; fi
 mkdir -p "$into"
 into=$(cd "$into" && pwd)
 stamp=$into/.raye-kernel-source
@@ -96,7 +96,7 @@ if [ -f "$stamp" ] && [ "$(cat "$stamp")" != "$stamp_want" ]; then
 fi
 
 files=$(list)
-[ -n "$files" ] || die "derived no file to fetch; patches/ or tests/panic-sim/run.sh moved"
+[ -n "$files" ] || die "derived no file to fetch; upstream/patches/ or tests/panic-sim/run.sh moved"
 
 if [ -n "$from" ]; then
     from=$(cd "$from" && pwd)
@@ -108,14 +108,14 @@ if [ -n "$from" ]; then
     done
 else
     command -v curl >/dev/null || die "curl is missing"
-    say "fetching $(printf '%s\n' "$files" | wc -l) files at tag Ubuntu-$version"
+    say "fetching $(printf '%s\n' "$files" | wc -l) files of Linux $version"
     printf '%s\n' "$files" | while read -r f; do
         mkdir -p "$into/$(dirname "$f")"
         # --fail: a 404 must stop the run. A missing file would otherwise be
         # an empty one, and an empty drm_panic.c fails much later, elsewhere.
         curl -fsS --retry 3 --retry-delay 2 \
-             -o "$into/$f" "$GIT/$f?h=Ubuntu-$version" ||
-            die "cannot fetch $f at tag Ubuntu-$version.
+             -o "$into/$f" "$GIT/$f?h=v$version" ||
+            die "cannot fetch $f of Linux $version.
     Is that the version build.sh builds? $GIT
     (RAYE_KERNEL_GIT points elsewhere; --from uses a tree you have.)"
         [ -s "$into/$f" ] || die "$f came back empty"

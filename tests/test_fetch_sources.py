@@ -20,8 +20,8 @@ REPO = os.path.dirname(HERE)
 FETCH = os.path.join(REPO, "fetch-sources.sh")
 RUN_SH = os.path.join(HERE, "panic-sim", "run.sh")
 PATCHES = sorted(
-    os.path.join(REPO, "patches", f)
-    for f in os.listdir(os.path.join(REPO, "patches")) if f.endswith(".patch"))
+    os.path.join(REPO, "upstream", "patches", f)
+    for f in os.listdir(os.path.join(REPO, "upstream", "patches")) if re.match(r"0.*\.patch$", f))
 
 
 def from_the_patches():
@@ -60,7 +60,7 @@ def test_the_list_is_derived_and_not_written_down():
     typed = sorted(p for p in listed() if p in script)
     assert not typed, (
         "fetch-sources.sh has these paths written into it: %s. The list must"
-        " be derived from patches/*.patch and tests/panic-sim/run.sh, or it"
+        " be derived from upstream/patches/0*.patch and tests/panic-sim/run.sh, or it"
         " goes stale without a word and builds an incomplete tree."
         % ", ".join(typed))
 

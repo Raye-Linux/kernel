@@ -5,27 +5,14 @@
 #
 #   ./xanmod-lts-update.sh            check (the DEFAULT): says what moved,
 #                                     builds NOTHING
-#   ./xanmod-lts-update.sh apply      the whole chain, as far as a built and
-#                                     tested package, then stops
+#   ./xanmod-lts-update.sh apply      refuses: see below
 #
-# Raye's kernel is Ubuntu's. What follows XanMod is the SERIES, their LTS
-# patches on top, the way patches/0001 and 0002 already are. docs/xanmod-lts.md
-# is the measurement behind that; xanmod/manifest.txt is the reviewed verdict
-# per patch, and this script refuses to build without it.
-#
-# check IS THE DEFAULT, and that is not a style choice. The thing not to
-# start by accident here is a kernel build: it wants tens of gigabytes and an
-# hour, on a machine that is also somebody's desktop.
-#
-# WHERE THIS STOPS. It goes as far as a package built, signed for Secure
-# Boot by build.sh, and put through the tests. It never publishes and never
-# signs a release: that key is the owner's and nothing leaves without the
-# owner saying so. "I want nothing to do" ends there, on purpose.
-#
-# AND THE FALLBACK NEVER GOES AWAY. Ubuntu's signed kernel stays the
-# default in the boot menu, the Raye kernel gets one trial boot, and a disk
-# the TPM opens gets a second binding. Nothing here touches the boot default
-# and nothing here removes Ubuntu's kernel.
+# This followed XanMod's LTS patches on Ubuntu's 7.0 kernel. build.sh builds
+# Linux from kernel.org only since 2026-12-23, so apply always refuses. The
+# chain that built is at the tag
+# linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5.
+# docs/xanmod-lts.md is the measurement; xanmod/manifest.txt is the reviewed
+# verdict per patch.
 #
 # Environment, all with sane defaults (the tests use them to doctor a run):
 #   KEYS                   the raye-mok / raye-boot pairs, as build.sh wants
@@ -108,55 +95,11 @@ if [ "$libre_go" -lt "$min_go" ]; then
     manque "disk: ${libre_go} GB free where the build goes, ${min_go} GB demanded"
 fi
 
-# Ubuntu's own source and build tools, which only a resolute host has.
-if [ ! -r /etc/os-release ] || ! grep -q 'VERSION_CODENAME=resolute' /etc/os-release 2>/dev/null; then
-    manque "host: build.sh wants a resolute system with deb-src enabled"
-fi
+manque "build.sh: it no longer builds Ubuntu's kernel, so there is nothing to apply this to"
 
 # -------------------------------------------------------------------- verdict
-if [ -n "$manques" ]; then
-    printf '\n%s\n' "these preconditions are not met:$manques"
-    echo
-    echo "nothing was built."
-    [ "$mode" = apply ] && exit 1
-    say "check only reports; run it again on a machine that meets them"
-    exit 0
-fi
-
-if [ "$mode" = check ]; then
-    say "every precondition is met; apply would build. nothing was built."
-    exit 0
-fi
-
-# ----------------------------------------------------------------- the chain
-# The order is the point. The series is proved to apply WHOLE before a
-# single object file is compiled: one patch that does not apply means no
-# build at all. A series applied in part gives a kernel that compiles, boots,
-# and behaves badly under load, and nothing anywhere reports it.
-say "proving the whole XanMod LTS series applies to linux=$version_ubuntu"
-python3 "$here/xanmod_lts.py" check "$etiquette" --tree "$work/linux-${version_ubuntu%%-*}"
-
-say "building (build.sh: Ubuntu's source, the Raye series, modules signed)"
-KEYS="$keys" "$here/build.sh" "$version_ubuntu"
-
-say "the repository's own tests"
-/srv/raye/iso/tools/raye-tests --repo kernel --no-iso
-
-say "the bench (docs/bench.md is what turns any of this into a verdict)"
-echo "    run the two programs of tests/bench/ against the new kernel and"
-echo "    write the numbers into docs/bench.md -- that step is a measurement,"
-echo "    not something a script should claim it did."
-
-printf '%s %s\n' "$etiquette" "$version_ubuntu" > "$etat"
-cat <<MSG
-
-An update is ready, and it stops here.
-
-    XanMod LTS   $etiquette
-    Ubuntu       $version_ubuntu
-    packages     $here/out
-
-What it changes is docs/xanmod-lts.md; the bench numbers go in
-docs/bench.md. Signing and publishing the release are yours, with your
-key -- this chain does not do it and is not able to.
-MSG
+printf '\n%s\n' "these preconditions are not met:$manques"
+echo
+echo "nothing was built."
+[ "$mode" = apply ] && exit 1
+say "check only reports"

@@ -1,5 +1,9 @@
 # What came from XanMod, and what did not
 
+This page is about the 7.0 kernel. `patches/` and the build from Ubuntu's
+source were removed on 2026-12-23; they are at the tag
+`linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5`.
+
 Raye's kernel is Ubuntu's. XanMod is a kernel built for desktops on the
 same upstream source, and its series is a ready-made list of the changes
 desktop kernels usually carry. The decision (2026-11-05) was to take the

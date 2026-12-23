@@ -14,7 +14,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 BUILD = os.path.join(REPO, "build.sh")
 CONFIG = os.path.join(REPO, "config", "raye.config")
-BORE = os.path.join(REPO, "patches", "0005-sched-add-the-BORE-scheduler.patch")
 
 with open(BUILD, encoding="utf-8") as f:
     BUILD_SH = f.read()
@@ -75,36 +74,6 @@ def test_make_through_set_args_needs_llvm_in_them():
     assert makes_without_llvm('make -s olddefconfig') == ['make -s olddefconfig']
 
 
-def test_clang_version_from_dsc(tmp_path):
-    # a .dsc keeps Build-Depends on one line
-    control = tmp_path / "control"
-    control.write_text(
-        "Format: 3.0 (quilt)\nSource: linux\n"
-        "Build-Depends: gcc:native, bindgen:native [amd64], clang-21:native"
-        " [amd64 arm64 armhf ppc64el riscv64 s390x], cpio, llvm-21-dev,"
-        " zstd <!stage1>\nBuild-Depends-Indep: asciidoc <!stage1>\n")
-    script = "%s\n%s\nclang=$(clang_of control)\n%s\necho \"$clang\"" % (
-        one_liner("die"), one_liner("clang_of"),
-        case_block("case $clang in"))
-    r = run(script, tmp_path)
-    assert r.returncode == 0, r.stderr
-    assert r.stdout.strip() == "21"
-
-
-@pytest.mark.parametrize("text", [
-    "Build-Depends: gcc:native, bindgen:native\n",
-    " clang-21:native [amd64],\n clang-22:native [arm64],\n",
-], ids=["none", "two"])
-def test_unclear_clang_version_stops(tmp_path, text):
-    (tmp_path / "control").write_text(text)
-    script = "%s\n%s\nclang=$(clang_of control)\n%s\necho ok" % (
-        one_liner("die"), one_liner("clang_of"),
-        case_block("case $clang in"))
-    r = run(script, tmp_path)
-    assert r.returncode != 0 and "ok" not in r.stdout
-    assert "clang" in r.stderr
-
-
 def compiler_check(tmp_path, compiler):
     gen = tmp_path / "include" / "generated"
     gen.mkdir(parents=True)
@@ -131,20 +100,3 @@ def test_gcc_build_stops(tmp_path):
                                  " GNU ld (GNU Binutils for Ubuntu) 2.45")
     assert r.returncode != 0
     assert "not built with clang" in r.stderr
-
-
-def test_package_revision_above_the_gcc_build():
-    m = re.search(r"^rev=\$\{REV:-(\d+)\}$", BUILD_SH, re.M)
-    assert m and int(m.group(1)) >= 2
-    assert 'KDEB_PKGVERSION="$version+$flavour$rev"' in BUILD_SH
-
-
-def test_bore_patch_names_its_source():
-    with open(BORE, encoding="utf-8") as f:
-        head = f.read().split("\n--- a/", 1)[0]
-    assert "firelzrd/bore-scheduler" in head
-    assert re.search(r"sha256 [0-9a-f]{64}", head)
-    with open(BORE, encoding="utf-8") as f:
-        body = f.read()
-    assert '#define SCHED_BORE_VERSION  "7.0.0"' in body
-    assert "+++ b/kernel/sched/bore.c" in body

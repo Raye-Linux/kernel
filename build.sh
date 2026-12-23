@@ -1,12 +1,14 @@
 #!/bin/sh
-# Builds linux-image-<version>-raye: Ubuntu's kernel, same version and
-# same configuration, with the Raye crash screen and the BORE scheduler,
-# built with Clang and LLD (ThinLTO). Signed with the Raye MOK key so it
-# boots with Secure Boot once that key is enrolled.
+# Builds linux-image-<version>-raye: Linux from kernel.org, with the patches
+# of upstream/series, Ubuntu's configuration and Raye's, built with Clang and
+# LLD (ThinLTO). Signed with the Raye MOK key so it boots with Secure Boot
+# once that key is enrolled. docs/kernel-7.3.md says what goes in.
 #
-# Runs as root in a resolute system (a chroot is fine) with deb-src:
+#   KEYS=/var/lib/raye-release ./build.sh --upstream
 #
-#   KEYS=/var/lib/raye-release ./build.sh 7.0.0-48.48
+# The version is in upstream/sources.sh. upstream/prepare.sh names the
+# downloads it needs. The 7.0 series this script also built, from Ubuntu's
+# source, is at the tag linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5.
 #
 # KEYS holds two key pairs (never in this repository):
 #   raye-mok.key/.pem    signs the modules, built into the kernel
@@ -16,64 +18,38 @@
 #                        such a key for kernels.
 #
 # For test builds, never for the release:
-#   EXTRA_PATCHES="a.patch b.patch"  applied after patches/*.patch
+#   EXTRA_PATCHES="a.patch b.patch"  applied after the series
 #   EXTRA_CONFIG="x.config"          config fragments merged after raye.config
-#   FLAVOUR=name                     version suffix, linux-image-<v>-<name>
-#                                    (default raye; lower case and digits)
 # Paths in the two lists are separated by spaces.
 #
-# REV is the Raye build of a given Ubuntu version, the N in +rayeN. Raise
-# it when the kernel changes on the same Ubuntu version, or apt sees
-# nothing new to install. 1 was the GCC build without BORE, 3 the first
-# with the AMD RGBA8888 fix (raye-base's raye-amd-cursor knows that number),
-# 4 the V1 kernel: more desktop patches (CREDITS), new Raye keys, EAC v2 checks,
-# 5 localized crash screens, 6 Ubuntu 48.48 and the CVE-2026-139281 fix.
+# REV is the Raye build of a given version, the N in +rayeN. Raise it when
+# the kernel changes on the same version, or apt sees nothing new to install.
 #
 # Output: ./out/*.deb
 
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-upstream=
-if [ "${1:-}" = --upstream ]; then
-    upstream=1
-    shift
-    . "$here/upstream/sources.sh"
-    set -- "$upstream_version"
-fi
-version=${1:?"usage: build.sh <ubuntu kernel version, e.g. 7.0.0-43.43>"}
+case ${1:-} in --upstream|'') ;; *) echo "usage: build.sh --upstream" >&2; exit 1 ;; esac
+. "$here/upstream/sources.sh"
+version=$upstream_version
 keys=${KEYS:-}
 jobs=${JOBS:-$(nproc)}
 work=${WORK:-$here/work}
-flavour=${FLAVOUR:-raye}
-rev=${REV:-6}
 out=$here/out
-abi=${version%.*}                 # 7.0.0-42
-# uname -r is <upstream>-<Ubuntu ABI>r<REV>-<flavour>, 7.0.15-44r4-raye:
-# every build is a package of its own name, so an upgrade installs NEXT
-# to the kernel that runs instead of over it, and apt keeps the previous
-# one to fall back to. With one name for every build, the kernel that
-# runs was replaced in place, and once Ubuntu's kernel is gone (V1)
-# nothing else would be left to start.
-localversion=-${abi##*-}r$rev-$flavour
+# uname -r is <version>-r<REV>[v3]-raye (upstream/prepare.sh): every build is
+# a package of its own name, so an upgrade installs NEXT to the kernel that
+# runs instead of over it, and apt keeps the previous one to fall back to.
 crash_langs='en fr es de pt it'
 # where the picture goes in the source tree; Kconfig paths are relative to it
 logo_file=drivers/video/logo/logo_raye_crash_mono.pbm
 
 say() { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 die() { echo "build.sh: $*" >&2; exit 1; }
-# the clang-<n> a source package builds with, one number per line
-clang_of() { sed -n 's/.*[ ,]clang-\([0-9][0-9]*\):native.*/\1/p' "$1" | sort -u; }
 
 case $version in
     *[!0-9a-z.+~-]*|'') die "odd version: $version" ;;
 esac
-case $flavour in
-    *[!a-z0-9]*|'') die "FLAVOUR: lower case letters and digits only" ;;
-esac
-case $rev in
-    *[!0-9]*|'') die "REV: a number" ;;
-esac
-if [ -z "$upstream" ] || [ "${PREPARE_ONLY:-0}" != 1 ]; then
+if [ "${PREPARE_ONLY:-0}" != 1 ]; then
     [ -n "$keys" ] && [ -r "$keys/raye-mok.key" ] && [ -r "$keys/raye-mok.pem" ] &&
         [ -r "$keys/raye-boot.key" ] && [ -r "$keys/raye-boot.pem" ] ||
         die "KEYS must point to the raye-mok and raye-boot key pairs"
@@ -112,46 +88,22 @@ check_picture() {
 }
 crash_pictures check_picture
 
-if [ -n "$upstream" ]; then
-    . "$here/upstream/prepare.sh"
-fi
+. "$here/upstream/prepare.sh"
 mkdir -p "$work" "$out"
 cd "$work"
 work=$(pwd)
-if [ -n "$upstream" ]; then
-    say "Verifying Linux $version and the Ubuntu reference configuration"
-    verify_upstream_source
-else
-    say "Getting Ubuntu's kernel source $version and its build tools"
-    DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -q "linux=$version" >/dev/null
-    patches=$(ls "$here"/patches/*.patch "$here/upstream/patches/v4l2loopback.patch"; [ -z "$extra_patches" ] || printf '%s\n' "$extra_patches")
-fi
-# a tree of another version, patched with another set (an experiment), or
-# left half patched by a run that stopped on a patch, is unpacked again
-src=linux-${abi%-*}
-[ -z "$upstream" ] || src=linux-$version
-# both 7.0.0-42.42 and 7.0.0-43.43 unpack to linux-7.0.0: the version is
-# part of what the tree records, or a newer build quietly reuses an old source
+say "Verifying Linux $version and the Ubuntu reference configuration"
+verify_upstream_source
+# a tree patched with another set, or left half patched by a run that stopped
+# on a patch, is never reused
+src=linux-$version
 want=$( { echo "linux $version"; printf '%s\n' "$patches" | while read -r p; do sha256sum "$p"; done; } )
-if [ -n "$upstream" ] && [ -d "$src" ] &&
+if [ -d "$src" ] &&
     { [ -f "$src/.raye-patching" ] || [ "$(cat "$src/.raye-patches" 2>/dev/null)" != "$want" ]; }; then
     die "use a fresh WORK directory for another source or patch series"
 fi
-if [ -d "$src" ] && [ -f "$src/.raye-patching" ]; then
-    say "Unpacking the source again: a patch run stopped half way"
-    rm -rf "$src"
-elif [ -d "$src" ] && [ "$(cat "$src/.raye-patches" 2>/dev/null)" != "$want" ]; then
-    say "Unpacking the source again: it is another version, or another set of patches"
-    rm -rf "$src"
-fi
-if [ ! -d "$src" ]; then
-    if [ -n "$upstream" ]; then
-        tar -xf "$archive"
-    else
-        apt-get source -q "linux=$version"
-    fi
-fi
-[ -d "$src" ] || die "no $src after apt-get source"
+[ -d "$src" ] || tar -xf "$archive"
+[ -d "$src" ] || die "no $src in $archive"
 cd "$src"
 
 if [ ! -f .raye-patches ]; then
@@ -161,12 +113,12 @@ if [ ! -f .raye-patches ]; then
     # fuzzy hunk is how a change lands twice, or in the wrong function, and
     # nothing says so until the compiler or the running kernel does.
     # --forward: a patch already in the tree is refused instead of being
-    # applied backwards. The source comes straight out of apt-get source, so
+    # applied backwards. The source comes straight out of the archive, so
     # "already applied" is not a normal case: it means the change reached
-    # Ubuntu and the patch has to go, which is a decision, not something to
+    # Linux and the patch has to go, which is a decision, not something to
     # work around. Either way the build stops and names the patch.
-    # The marker is what makes the next run unpack the source again instead of
-    # patching a tree that already holds the first half of the series.
+    # The marker is what makes the next run refuse a tree that already holds
+    # the first half of the series.
     : > .raye-patching
     IFS='
 '
@@ -188,46 +140,20 @@ fi
 # the crash screen pictures, as mono logos
 crash_pictures cp
 
-# Clang, LLD and the LLVM tools, all of the version Ubuntu's own source
-# already uses for its Rust bindings. LLVM=-<n> goes on every make: a
-# make without it would quietly configure, or build, with GCC.
-# Read from the .dsc: bindeb-pkg writes its own debian/control over
-# Ubuntu's, so in a tree built once that file no longer says.
-if [ -z "$upstream" ]; then
-    dsc=$work/linux_$version.dsc
-    clang=$(clang_of "$dsc")
-    case $clang in
-        *[!0-9]*|'') die "cannot tell which clang $dsc asks for: '$clang'" ;;
-    esac
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-        "clang-$clang" "lld-$clang" "llvm-$clang" sbsigntool >/dev/null
-    llvm=LLVM=-$clang
-fi
-
+# LLVM=-<n> (upstream/prepare.sh) goes on every make: a make without it would
+# quietly configure, or build, with GCC.
 say "Configuration: Ubuntu generic + Raye"
-fragment=$here/config/raye.config
-signing_config=certs/raye-signing.pem
-if [ -n "$upstream" ]; then
-    cp "$base_config" .config
-    # BORE is on the Ubuntu series only. The upstream candidate uses EEVDF.
-    sed '/^CONFIG_SCHED_BORE=/d; /^CONFIG_MIN_BASE_SLICE_NS=/d' "$fragment" > .raye-config
-    fragment=.raye-config
-    cert=$here/keys/raye-mok.pem
-    if [ "${PREPARE_ONLY:-0}" != 1 ]; then
-        cert=$keys/raye-mok.pem
-        export RAYE_MODULE_SIGNING_KEY=$keys/raye-mok.key
-    fi
-    cp "$cert" certs/raye-mok.pem
-    signing_config=certs/raye-mok.pem
-else
-    apt-get download -q "linux-modules-$abi-generic"
-    dpkg-deb --fsys-tarfile linux-modules-"$abi"-generic_*.deb |
-        tar -xO "./boot/config-$abi-generic" > .config
-    rm -f linux-modules-"$abi"-generic_*.deb
-    cp "$keys/raye-mok.pem" certs/raye-mok.pem
-    cat "$keys/raye-mok.key" "$keys/raye-mok.pem" > certs/raye-signing.pem
-    chmod 600 certs/raye-signing.pem
+cp "$base_config" .config
+# upstream/raye.config sets the scheduler of this series
+sed '/^CONFIG_SCHED_BORE=/d; /^CONFIG_MIN_BASE_SLICE_NS=/d' "$here/config/raye.config" > .raye-config
+fragment=.raye-config
+cert=$here/keys/raye-mok.pem
+if [ "${PREPARE_ONLY:-0}" != 1 ]; then
+    cert=$keys/raye-mok.pem
+    export RAYE_MODULE_SIGNING_KEY=$keys/raye-mok.key
 fi
+cp "$cert" certs/raye-mok.pem
+signing_config=certs/raye-mok.pem
 # shellcheck disable=SC2086
 scripts/kconfig/merge_config.sh -m .config "$fragment" $extra_config
 scripts/config --set-str MODULE_SIG_KEY "$signing_config" \
@@ -262,12 +188,10 @@ if [ "${cpu_target:-generic}" = v3 ]; then
 else
     "$here/tools/x86-64-baseline-check" .config || die "the configuration needs a newer processor than x86-64 level 1"
 fi
-if [ -n "$upstream" ]; then
-    # shellcheck disable=SC2086
-    "$here/tools/new-options-check" .config "$base_config" "$here/upstream/drivers-off.list" "$fragment" $extra_config ||
-        die "new kernel options need a decision"
-fi
-if [ -n "$upstream" ] && [ "${PREPARE_ONLY:-0}" = 1 ]; then
+# shellcheck disable=SC2086
+"$here/tools/new-options-check" .config "$base_config" "$here/upstream/drivers-off.list" "$fragment" $extra_config ||
+    die "new kernel options need a decision"
+if [ "${PREPARE_ONLY:-0}" = 1 ]; then
     say "Prepared $work/$src/.config"
     exit 0
 fi
@@ -292,14 +216,10 @@ case $compiler in
     *) die "not built with clang $clang and LLD: '$compiler'" ;;
 esac
 
-say "Signing the kernel and its modules for Secure Boot"
-# Ubuntu's modules_install signs a module only if debian/scripts/sign-module
-# says yes, and bindeb-pkg starts from an empty debian/, so the modules come
-# out unsigned: sign them here. Unsigned, Secure Boot refuses them (dm-crypt
-# first, so an encrypted disk never opens).
-tree=$work/$src
-hash=$(sed -n 's/^CONFIG_MODULE_SIG_HASH="\(.*\)"$/\1/p' "$tree/.config")
-[ -n "$hash" ] || die "no CONFIG_MODULE_SIG_HASH in .config"
+say "Checking the module signatures, signing the kernel for Secure Boot"
+# the build signs the modules (upstream/patches/module-signing-key.patch).
+# Unsigned, Secure Boot refuses them (dm-crypt first, so an encrypted disk
+# never opens).
 cd "$work"
 for deb in linux-image-*-"$flavour"_*.deb; do
     case "$deb" in *dbg*) continue ;; esac
@@ -308,21 +228,12 @@ for deb in linux-image-*-"$flavour"_*.deb; do
     # a v3 kernel never installs on a processor that cannot start it (tools/cpu-v3-check)
     [ "${cpu_target:-generic}" != v3 ] || "$here/tools/cpu-v3-check" pkg/DEBIAN/preinst ||
         die "could not add the v3 processor check to the preinst"
-    if [ -z "$upstream" ]; then
-        find pkg/lib/modules -name '*.ko' | while read -r m; do
-            tail -c 28 "$m" | grep -q 'Module signature appended' ||
-                "$tree/scripts/sign-file" "$hash" "$tree/certs/raye-signing.pem" \
-                    "$tree/certs/signing_key.x509" "$m"
-        done
-    fi
     unsigned=$(find pkg/lib/modules -name '*.ko' | while read -r m; do
         tail -c 28 "$m" | grep -q 'Module signature appended' || echo "$m"
     done | wc -l)
     [ "$unsigned" -eq 0 ] || die "$unsigned modules are not signed"
-    if [ -n "$upstream" ]; then
-        [ -n "$(find pkg/lib/modules -name '*.ko' -print -quit)" ] || die "no modules to verify"
-        [ -z "$(find pkg/lib/modules -name '*.ko.*' -print -quit)" ] || die "modules compressed before verification"
-    fi
+    [ -n "$(find pkg/lib/modules -name '*.ko' -print -quit)" ] || die "no modules to verify"
+    [ -z "$(find pkg/lib/modules -name '*.ko.*' -print -quit)" ] || die "modules compressed before verification"
     # compressed after signing, as Ubuntu ships them: a third of the space
     find pkg/lib/modules -name '*.ko' -print0 | xargs -0 -P "$jobs" -n 64 zstd -q -19 --rm
     # modules.dep still names the .ko files
@@ -343,7 +254,7 @@ for deb in linux-image-*-"$flavour"_*.deb; do
     # what raye-system depends on next to Ubuntu's kernel
     # (linux-generic-hwe-26.04 | raye-kernel-image): Ubuntu's kernel can
     # go once a Raye kernel is installed, raye-system stays
-    if [ -n "$upstream" ] && [ "${TUNING:-raye}" != raye ]; then
+    if [ "${TUNING:-raye}" != raye ]; then
         # measurement builds stay out of the kernel dependency alternative
         :
     elif grep -q '^Provides:' pkg/DEBIAN/control; then
@@ -351,11 +262,7 @@ for deb in linux-image-*-"$flavour"_*.deb; do
     else
         sed -i '/^Package: /a Provides: raye-kernel-image' pkg/DEBIAN/control
     fi
-    if [ -n "$upstream" ]; then
-        dpkg-deb --root-owner-group -b pkg "$out/$deb" >/dev/null
-    else
-        dpkg-deb -b pkg "$out/$deb" >/dev/null
-    fi
+    dpkg-deb --root-owner-group -b pkg "$out/$deb" >/dev/null
 done
 for deb in linux-headers-*-"$flavour"_*.deb; do
     [ -e "$deb" ] || continue

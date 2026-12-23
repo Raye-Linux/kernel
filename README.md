@@ -1,9 +1,8 @@
 # Raye kernel
 
-Ubuntu's kernel, same version and configuration, with a few changes for
+Linux from kernel.org with Ubuntu's configuration and a few changes for
 desktops and laptops: the BORE scheduler, a build with Clang and ThinLTO
-(`docs/bore-clang.md`), a short list of desktop defaults
-(`docs/raye-kernel-patches-v1.md`), what Easy Anti-Cheat Linux v2 asks
+(`docs/bore-clang.md`), what Easy Anti-Cheat Linux v2 asks
 of a kernel (`docs/eac-v2.md`), and the Raye crash screen: when the kernel panics, the
 screen turns night violet and shows the Raye logo and a short message in
 the system language. The `linux-image-raye` metapackage installs a GRUB
@@ -11,8 +10,7 @@ snippet that reads `LANG` from `/etc/default/locale` when GRUB regenerates
 its menu. The kernel uses `raye.lang=` to select English, French, Spanish,
 German, Portuguese or Italian, with English as the default.
 
-- `patches/` and `upstream/` Raye's kernel patches: the set Raye maintains. Most
-  of them were written by other people; `CREDITS` names the author, the origin
+- `upstream/` Raye's kernel patches: the set Raye maintains. Most of them were written by other people; `CREDITS` names the author, the origin
   and the licence of each one
 - `config/` configuration fragments
 - `xanmod/` and `xanmod_lts.py` a survey of XanMod's patch series, compared with Raye's
@@ -37,11 +35,12 @@ See `docs/steamdeck-compatibility.md` for the component matrix and required hard
 
 ## Build
 
-As root, in an Ubuntu resolute system with deb-src enabled:
+`docs/kernel-7.3.md` says what to install, which files to fetch and how to run
+`build.sh`.
 
-    KEYS=/path/to/keys ./build.sh 7.0.0-48.48
-
-It installs the Clang, LLD and LLVM version Ubuntu's source asks for.
+The 7.0 series, built from Ubuntu's source, is no longer here. The source of the
+last 7.0 packages is at the tag
+`linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5`.
 
 `KEYS` is the folder with the signing keys; they are never in this
 repository.
@@ -49,7 +48,7 @@ repository.
 ## Test
 
     python3 -m pytest tests/test_crash.py
-    ./fetch-sources.sh 7.0.0-42.42     # a few small files from the kernel source
+    ./fetch-sources.sh 7.3.10     # a few small files from the kernel source
     python3 -m pytest tests/
 
 ## Packages and help

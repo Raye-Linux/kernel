@@ -53,7 +53,7 @@ def block(first_line):
 
 
 PATCH_STAGE = block("if [ ! -f .raye-patches ]; then")
-UNPACK_GUARD = block('if [ -d "$src" ] && [ -f "$src/.raye-patching" ]; then')
+UNPACK_GUARD = block('if [ -d "$src" ] &&')
 DONE = "RAYE_PATCH_STAGE_DONE"
 
 # Everything the lifted block reads, and nothing else. The list of patches is
@@ -97,7 +97,7 @@ def make_patch(series, name, filename, before, after):
 def fixture(tmp_path, alpha=ALPHA, beta=BETA):
     """A control source of two files, and a series of two patches: 0001
     changes alpha.c, 0002 changes beta.c. Returns (tree, series, run)."""
-    tree = str(tmp_path / "linux-7.0.0")
+    tree = str(tmp_path / "linux-7.3")
     series = str(tmp_path / "series")
     os.makedirs(series, exist_ok=True)
     write(os.path.join(tree, "alpha.c"), alpha)
@@ -111,7 +111,7 @@ def fixture(tmp_path, alpha=ALPHA, beta=BETA):
 
     def apply():
         return subprocess.run(["sh", run], cwd=tree, capture_output=True, text=True,
-                              env=dict(os.environ, SERIES=series, VERSION="7.0.0-42.42"))
+                              env=dict(os.environ, SERIES=series, VERSION="7.3.9"))
 
     return tree, series, apply
 
@@ -153,8 +153,8 @@ def test_series_applies_once(tmp_path):
 
 
 def test_second_application_of_the_same_series_is_refused(tmp_path):
-    """A source straight out of apt-get source that already holds a patch
-    means the change reached Ubuntu. The build must stop and name it, not
+    """A fresh source that already holds a patch means the change is in
+    Linux itself. The build must stop and name it, not
     apply it backwards and not apply it twice."""
     tree, _, apply = fixture(tmp_path)
     assert apply().returncode == 0
@@ -167,14 +167,14 @@ def test_second_application_of_the_same_series_is_refused(tmp_path):
     assert "0001-alpha.patch" in out, "the failing patch is not named:\n" + out
     assert DONE not in r.stdout, "the stage reported success"
     assert os.path.exists(os.path.join(tree, ".raye-patching")), \
-        "the marker must stay so the next run unpacks the source again"
+        "the marker must stay so the next run refuses this tree"
 
 
 def test_a_hunk_that_needs_fuzz_is_refused(tmp_path):
     """The dangerous one: patch finds the context about the right place and,
     with --silent and no --fuzz=0, answers 0 without a word."""
-    # as if Ubuntu had touched a line next to the one 0002 changes
-    tree, _, apply = fixture(tmp_path, beta=BETA.replace("long q;", "long q_ubuntu;"))
+    # as if Linux had touched a line next to the one 0002 changes
+    tree, _, apply = fixture(tmp_path, beta=BETA.replace("long q;", "long q_newer;"))
     r = apply()
     assert r.returncode != 0, "a fuzzy hunk was accepted:\n" + r.stdout + r.stderr
     out = r.stdout + r.stderr
@@ -188,20 +188,18 @@ def test_a_hunk_that_needs_fuzz_is_refused(tmp_path):
 
 # --- the half patched tree ---------------------------------------------------
 
-def test_a_half_patched_tree_is_unpacked_again(tmp_path):
+def test_only_a_finished_tree_of_the_same_series_is_used(tmp_path):
     """build.sh keeps an already unpacked source to save time. It must not
-    keep one a stopped run left half patched: applying the series on top of
-    it is the double application the flags above refuse."""
+    build one a stopped run left half patched, nor one with another series.
+    It refuses such a tree and leaves it alone."""
     want = "the wanted series"
     guard = str(tmp_path / "guard.sh")
-    write(guard, "set -eu\n%s\nsrc=${SRC:?}\nwant='%s'\n%s\necho GUARD_DONE\n"
-          % (one_liner("say"), want, UNPACK_GUARD))
+    write(guard, "set -eu\n%s\n%s\nsrc=${SRC:?}\nwant='%s'\n%s\necho GUARD_DONE\n"
+          % (one_liner("die"), one_liner("say"), want, UNPACK_GUARD))
 
     def guard_run(src):
-        r = subprocess.run(["sh", guard], cwd=str(tmp_path), capture_output=True,
-                           text=True, env=dict(os.environ, SRC=src))
-        assert r.returncode == 0 and "GUARD_DONE" in r.stdout, r.stdout + r.stderr
-        return r
+        return subprocess.run(["sh", guard], cwd=str(tmp_path), capture_output=True,
+                              text=True, env=dict(os.environ, SRC=src))
 
     def tree(name, marker, applied):
         path = str(tmp_path / name)
@@ -212,27 +210,30 @@ def test_a_half_patched_tree_is_unpacked_again(tmp_path):
             write(os.path.join(path, ".raye-patching"), "")
         return path
 
+    def refused(path):
+        r = guard_run(path)
+        assert r.returncode != 0 and "GUARD_DONE" not in r.stdout, r.stdout + r.stderr
+        assert "fresh WORK directory" in r.stdout + r.stderr
+        assert os.path.exists(os.path.join(path, "Makefile")), "the tree was touched"
+
     # a run that stopped half way: the marker decides, even though the series
     # recorded in .raye-patches is the one asked for
-    half = tree("half", marker=True, applied=want)
-    guard_run("half")
-    assert not os.path.exists(half), "a tree left half patched was kept"
+    refused(tree("half", marker=True, applied=want))
+    refused(tree("other", marker=False, applied="some other series"))
+    refused(tree("unmarked", marker=False, applied=None))
 
     # the series already in, and whole: keeping it is the point of the cache
-    done = tree("done", marker=False, applied=want)
-    guard_run("done")
-    assert os.path.exists(done), "a finished tree must be reused"
-
-    # another series, an experiment with EXTRA_PATCHES: unpacked again
-    other = tree("other", marker=False, applied="some other series")
-    guard_run("other")
-    assert not os.path.exists(other), "a tree with another series was kept"
+    r = guard_run(tree("done", marker=False, applied=want))
+    assert r.returncode == 0 and "GUARD_DONE" in r.stdout, r.stdout + r.stderr
+    # no tree yet: nothing to refuse
+    r = guard_run(str(tmp_path / "missing"))
+    assert r.returncode == 0 and "GUARD_DONE" in r.stdout, r.stdout + r.stderr
 
 
 def test_a_tree_of_another_kernel_version_is_not_reused(tmp_path):
-    """7.0.0-42.42 and 7.0.0-43.43 both unpack to linux-7.0.0. If the
-    record of the tree does not hold the version, a build for 43.43 takes
-    the 42.42 source it finds there and ships it under the new number."""
+    """Two versions can share one WORK directory. If the
+    record of the tree does not hold the version, a build for 7.3.10 takes
+    the 7.3.9 source it finds there and ships it under the new number."""
     line = [l for l in BUILD_SH.splitlines() if l.startswith("want=")]
     assert len(line) == 1, "expected one want= line in build.sh"
     patch = tmp_path / "0001-x.patch"
@@ -246,5 +247,5 @@ def test_a_tree_of_another_kernel_version_is_not_reused(tmp_path):
         assert r.returncode == 0, r.stderr
         return r.stdout
 
-    assert want("7.0.0-42.42") != want("7.0.0-43.43")
-    assert want("7.0.0-43.43") == want("7.0.0-43.43")
+    assert want("7.3.9") != want("7.3.10")
+    assert want("7.3.10") == want("7.3.10")

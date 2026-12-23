@@ -20,7 +20,7 @@ shift 2
 [ $# -gt 0 ] || set -- 1024x768 1280x800 1920x1080 800x600 640x480 1920x1080:nologo
 
 description=${DESCRIPTION:-sysrq triggered crash}
-patchfile=$repo/patches/0001-drm-panic-raye-crash-screen.patch
+patchfile=$repo/upstream/patches/0001-drm-panic-raye-crash-screen.patch
 picture=$repo/assets/raye-crash.pbm
 mkdir -p "$out"
 tmp=$(mktemp -d)
@@ -48,7 +48,7 @@ grep -q 'draw_panic_screen_user' "$b/drm_panic_cut.c" &&
     grep -q 'Stop code: ' "$b/drm_panic_cut.c" ||
     { echo "run.sh: drm_panic.c does not look like the Raye one" >&2; exit 1; }
 
-# every kernel header it includes is the stub, except the three read as they are
+# every kernel header it includes is the stub, except the ones read as they are
 grep -hoE '^#include <[^>]+>' "$b/drm_panic_cut.c" | sed 's/^#include <//; s/>$//' |
 while read -r h; do
     case $h in linux/font.h|linux/linux_logo.h) continue ;; esac
@@ -58,7 +58,8 @@ done
 printf '#include "%s/kstub.h"\n' "$here" > "$b/drm_crtc_internal.h"
 cp "$tree/include/linux/font.h" "$tree/include/linux/linux_logo.h" "$b/inc/linux/"
 cp "$tree/drivers/gpu/drm/drm_draw_internal.h" "$b/"
-cp "$tree/lib/fonts/font_8x16.c" "$tree/lib/fonts/font_ter16x32.c" "$b/"
+cp "$tree/lib/fonts/font_8x16.c" "$tree/lib/fonts/font_ter16x32.c" \
+    "$tree/lib/fonts/font.h" "$b/"
 
 # the pictures, through the kernel's own logo tool
 gcc -O1 -o "$b/pnmtologo" "$tree/drivers/video/logo/pnmtologo.c"

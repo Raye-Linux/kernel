@@ -12,7 +12,7 @@ one stands on Raye, and which part of Raye provides it.
 | 1 | kernel and every module signed with a well-known key | kernel image signed with the Raye Secure Boot key, every module (NVIDIA's included, `nvidia/`) with the Raye module key built into the kernel | `build.sh`, `nvidia/build-nvidia-modules.sh` |
 | 2 | TPM 2.0 | driver built in (`TCG_TPM`, `TCG_TIS`, `TCG_CRB` =y); the TPM itself is the computer's | `config/raye.config` |
 | 3 | Secure Boot, only well-known keys | shim (Microsoft) -> GRUB (Canonical) -> Raye kernel (Raye key, enrolled with MokManager) | raye-base `raye-kernel-setup` |
-| 4 | measured boot | GRUB measures the kernel, the initrd and the command line into PCRs 8-9; the EFI stub measures the initrd and command line too (`patches/0009` only quiets a full event log) | shim/GRUB, `EFI_STUB` |
+| 4 | measured boot | GRUB measures the kernel, the initrd and the command line into PCRs 8-9; the EFI stub measures the initrd and command line too (`upstream/patches/0009` only quiets a full event log) | shim/GRUB, `EFI_STUB` |
 | 5 | IOMMU on, passthrough off | `AMD_IOMMU`, `INTEL_IOMMU`, `INTEL_IOMMU_DEFAULT_ON`, `IOMMU_DEFAULT_DMA_LAZY`; boot line `iommu.passthrough=0` | config, raye-base |
 | 6 | lockdown, integrity mode, explicitly at boot | `SECURITY_LOCKDOWN_LSM(_EARLY)`, `LOCK_DOWN_IN_SECURE_BOOT`; boot line `lockdown=integrity` | config, raye-base |
 | 7 | kexec explicitly off at boot | boot line `sysctl.kernel.kexec_load_disabled=1` (one way: it cannot be turned back on before the next boot) | raye-base |

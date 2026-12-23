@@ -1,7 +1,7 @@
-../patches/0001-drm-panic-raye-crash-screen.patch
-../patches/0002-input-evdev-do-not-wait-for-a-grace-period-on-close.patch
+patches/0001-drm-panic-raye-crash-screen.patch
+patches/0002-input-evdev-do-not-wait-for-a-grace-period-on-close.patch
 patches/raye-headers-config.patch
-../patches/0009-efi-libstub-do-not-warn-when-the-tpm-event-log-is-full.patch
+patches/0009-efi-libstub-do-not-warn-when-the-tpm-event-log-is-full.patch
 patches/v4l2loopback.patch
 patches/steamdeck.patch
 patches/secure-boot-lockdown.patch

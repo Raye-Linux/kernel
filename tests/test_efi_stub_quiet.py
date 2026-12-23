@@ -6,7 +6,7 @@
 # logo on every boot of such a machine. It must stay quiet, and every other
 # failure must still warn.
 #
-#   ./fetch-sources.sh 7.0.0-43.43 && python3 -m pytest tests/test_efi_stub_quiet.py
+#   ./fetch-sources.sh 7.3.10 && python3 -m pytest tests/test_efi_stub_quiet.py
 
 import os
 import re
@@ -26,12 +26,12 @@ TREE = kernel_tree()
 
 def patches_for(path):
     out = []
-    for name in sorted(os.listdir(os.path.join(REPO, "patches"))):
+    for name in sorted(os.listdir(os.path.join(REPO, "upstream", "patches"))):
         if not name.endswith(".patch"):
             continue
-        with open(os.path.join(REPO, "patches", name), encoding="utf-8") as f:
+        with open(os.path.join(REPO, "upstream", "patches", name), encoding="utf-8") as f:
             if ("+++ b/" + path) in f.read():
-                out.append(os.path.join(REPO, "patches", name))
+                out.append(os.path.join(REPO, "upstream", "patches", name))
     return out
 
 

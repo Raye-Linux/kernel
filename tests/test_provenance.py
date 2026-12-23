@@ -72,13 +72,8 @@ def test_credits_names_every_patch_and_author(patch):
     assert [a for a in authors(patch) if aliases.get(a, a) not in credits] == []
 
 
-def test_no_patch_from_cachyos_tree():
-    folder = os.path.join(REPO, "patches")
-    named = [f for f in sorted(os.listdir(folder))
-             if any(re.search("cachyos", l, re.I) for l in distro_lines(os.path.join(folder, f)))]
-    assert named == []
-
-
-def test_the_7_0_build_takes_v4l2loopback_from_its_authors():
+def test_the_7_0_series_is_gone():
+    # its source is at the tag linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5
+    assert not os.path.exists(os.path.join(REPO, "patches"))
     with open(os.path.join(REPO, "build.sh"), encoding="utf-8") as f:
-        assert '"$here/upstream/patches/v4l2loopback.patch"' in f.read()
+        assert "apt-get source" not in f.read()

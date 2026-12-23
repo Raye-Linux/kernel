@@ -1,5 +1,9 @@
 # BORE and Clang (V1)
 
+This page is about the 7.0 kernel. `patches/` and the build from Ubuntu's
+source were removed on 2026-12-23; they are at the tag
+`linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5`.
+
 From V1 the Raye kernel is still Ubuntu's 7.0 kernel with Ubuntu's
 configuration, with two changes aimed at games and at how the desktop
 feels under load:

@@ -20,7 +20,7 @@ case $cpu_target in
     v3|generic) ;;
     *) die "CPU_TARGET must be v3 or generic" ;;
 esac
-# the package names end in -raye like the 7.0 ones, so the metapackages,
+# the package names end in -raye like the earlier ones, so the metapackages,
 # raye-kernel-setup and the NVIDIA builder take them: 7.3.10-r1-raye (any
 # x86-64 PC) and 7.3.10-r1v3-raye (x86-64-v3 processors)
 flavour=raye

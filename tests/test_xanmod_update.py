@@ -74,6 +74,18 @@ def test_une_serie_non_revue_fait_refuser_apply():
     assert "nothing was built" in (p.stdout + p.stderr).lower()
 
 
+def test_apply_refuses_because_build_sh_left_ubuntus_source(tmp_path):
+    """build.sh builds Linux from kernel.org only. With everything else in
+    place apply must still refuse, and never reach a build."""
+    for name in ("raye-mok.key", "raye-mok.pem", "raye-boot.key", "raye-boot.pem"):
+        (tmp_path / name).write_text("x")
+    p = lancer("apply", KEYS=str(tmp_path), RAYE_CHAIN_MIN_GO="0")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "no longer builds Ubuntu's kernel" in p.stdout
+    assert "KEYS:" not in p.stdout and "disk:" not in p.stdout
+    assert "nothing was built" in p.stdout
+
+
 def test_la_chaine_ne_publie_jamais():
     """🚨 Signing and publishing a release are the owner's, with the owner's
     key in /var/lib/raye-release/gnupg. A chain that could publish by itself is

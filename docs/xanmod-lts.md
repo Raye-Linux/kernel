@@ -1,5 +1,9 @@
 # XanMod LTS as a patch series on Ubuntu's kernel - measured 2026-11-06
 
+This page is about the 7.0 kernel. `patches/` and the build from Ubuntu's
+source were removed on 2026-12-23; they are at the tag
+`linux-image-7.0.14-44r5-raye/7.0.0-44.44+raye5`.
+
 The owner's decision, in his words: *« tu te base sur le noyau xanmod lts
 avec leurs patch, pas tu le remplace. Le noyau va être lui de Ubuntu de
 base mais avec les patchs les plus récents de la version LTS, auto update

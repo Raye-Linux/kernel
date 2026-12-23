@@ -12,7 +12,7 @@ No component is promoted to VERIFIED solely because a patch or kernel option exi
 
 | Component | Repository evidence | Status | Required evidence |
 |---|---|---|---|
-| Patch application | Patches 0019-0022 exist; existing tests exercise patch structure and guarded application | PARTIALLY VERIFIED | Apply against the exact Ubuntu source revision and run the full build test |
+| Patch application | `upstream/patches/steamdeck.patch` exists; existing tests exercise patch structure and guarded application | PARTIALLY VERIFIED | Apply against the exact Linux release and run the full build test |
 | AMDGPU | `CONFIG_DRM_AMDGPU=m` in `config/raye.config` | UNVERIFIED | LCD/OLED boot, Vulkan/OpenGL, modesetting, external display and suspend/resume tests |
 | Embedded controller/EC | Steam Deck MFD, sensor and LED patches plus module options | UNVERIFIED | Hardware logs and controller/LED/thermal/battery function tests |
 | Audio | ACP5x, Vangogh, CS35L41, NAU8821 and ES8316 module options | UNVERIFIED | LCD/OLED playback, microphone, headset and volume/mute tests |

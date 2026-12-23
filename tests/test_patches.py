@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# Checks the patches and the config fragment without building anything.
+# Checks Raye's numbered patches and the config fragment without building anything.
 # With RAYE_KERNEL_TREE (an unpatched source of the version build.sh
 # builds) it also checks that every patch still applies, in order: the
-# first thing to look at after an Ubuntu kernel update.
+# first thing to look at after a kernel update. test_upstream.py does the
+# same for the whole series.
 #
 #   python3 -m pytest tests/test_patches.py
 #   RAYE_KERNEL_TREE=/path/to/linux python3 -m pytest tests/test_patches.py
@@ -18,9 +19,9 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PATCHES = sorted(
-    os.path.join(REPO, "patches", f)
-    for f in os.listdir(os.path.join(REPO, "patches"))
-    if f.endswith(".patch")) + [os.path.join(REPO, "upstream", "patches", "v4l2loopback.patch")]
+    os.path.join(REPO, "upstream", "patches", f)
+    for f in os.listdir(os.path.join(REPO, "upstream", "patches"))
+    if re.match(r"0.*\.patch$", f))
 CONFIG = os.path.join(REPO, "config", "raye.config")
 from conftest import HOW, kernel_tree
 
@@ -56,11 +57,12 @@ def test_patch_says_what_it_does(patch):
 
 
 def test_patch_numbers():
-    # 0013 to 0018 were removed on 2026-12-23; a number is never used again
-    # (CREDITS names patches by number)
-    numbers = [int(os.path.basename(p)[:4]) for p in PATCHES[:-1]]
+    # 0003 to 0008 and 0010 to 0023 went with the 7.0 series; a number is
+    # never used again (CREDITS names patches by number)
+    numbers = [int(os.path.basename(p)[:4]) for p in PATCHES]
     assert len(set(numbers)) == len(numbers)
-    assert not set(numbers) & set(range(13, 19))
+    assert set(numbers) >= {1, 2, 9}
+    assert not set(numbers) & {*range(3, 9), *range(10, 24)}
 
 
 def test_config_fragment_is_well_formed():

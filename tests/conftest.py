@@ -22,8 +22,8 @@ _cache = os.environ.get("XDG_CACHE_HOME") or (
     else "/var/tmp/raye-src")
 DEFAULT = Path(_cache) / "raye" / "kernel-src"
 
-HOW = ("no kernel source. ./fetch-sources.sh <ubuntu version> fetches the"
-       " eleven files these tests read (~230 kB, no build); or point"
+HOW = ("no kernel source. ./fetch-sources.sh <linux version> fetches the"
+       " few files these tests read (~230 kB, no build); or point"
        " RAYE_KERNEL_TREE at a linux source you have")
 
 

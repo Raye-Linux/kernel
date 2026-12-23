@@ -80,7 +80,7 @@ def test_nothing_adds_a_march_to_the_build():
 
 
 def test_no_patch_adds_a_march():
-    for patch in sorted(glob.glob(os.path.join(REPO, "patches", "*.patch"))):
+    for patch in sorted(glob.glob(os.path.join(REPO, "upstream", "patches", "0*.patch"))):
         added = [l for l in open(patch, errors="replace") if l.startswith("+") and not l.startswith("+++")]
         bad = [l for l in added if re.search(r"-march=|x86-64-v[234]|-mavx|-msse4", l)]
         assert not bad, (os.path.basename(patch), bad[:3])
