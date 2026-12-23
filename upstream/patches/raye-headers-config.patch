@@ -1,6 +1,7 @@
 kbuild: ship .config in the headers package
 
 Out-of-tree module builds (NVIDIA, DKMS) read it.
+Idea: Alexandre Frade, origin in CREDITS. The line is ours. GPL-2.0.
 
 --- a/scripts/package/install-extmod-build
 +++ b/scripts/package/install-extmod-build

@@ -5,6 +5,9 @@ returning. A session start, a logout or a VT switch closes dozens of
 them in a row, so those waits add up to a visible pause. Free the
 client from an RCU callback instead; nothing else changes.
 
+First done by Kenny Levinsen, "input/evdev: Use call_rcu when detaching
+client"; origin in CREDITS. GPL-2.0.
+
 --- a/drivers/input/evdev.c
 +++ b/drivers/input/evdev.c
 @@ -47,6 +47,7 @@
