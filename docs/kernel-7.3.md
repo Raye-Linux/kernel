@@ -57,8 +57,8 @@ distribution, and one that `CREDITS` does not name.
 
 | Patch | From | Turned off at run time with |
 |---|---|---|
-| `bore.patch` BORE 7.0.0 | Masahito Suzuki (github.com/firelzrd/bore-scheduler), as published | `kernel.sched_bore=0` |
-| `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector); one topology.c hunk moved to 7.3.10 | `kernel.sched_poc_selector=0` |
+| `bore.patch` BORE 7.0.0 | Masahito Suzuki (github.com/firelzrd/bore-scheduler); three lines fitted to 7.3.10 | `kernel.sched_bore=0` |
+| `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector), as published for 7.3.10 | `kernel.sched_poc_selector=0` |
 | `adios.patch` ADIOS 3.3.0r3, default on SSD/NVMe | Masahito Suzuki (firelzrd/adios), as published | `echo none > /sys/block/<dev>/queue/scheduler` |
 | `bbr3.patch` BBRv3, default congestion control | Google (github.com/google/bbr, bbr-v3-2026-09-16-01, 13 commits; one tcp.c context line moved) | `sysctl net.ipv4.tcp_congestion_control=cubic` |
 | `tcp-default-bbr3.patch` | Raye's | makes BBR3 the default when `bbr3.patch` is in |

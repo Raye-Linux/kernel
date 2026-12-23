@@ -15,7 +15,7 @@ copyright notices; a line in the patch says what Raye changed.
 
 Masahito Suzuki (github.com/firelzrd)
     bore.patch, poc-selector.patch, adios.patch
-    Raye moved one hunk of poc-selector to 7.3.10.
+    Raye fitted three lines of bore to 7.3.10.
 
 Neal Cardwell, Jianfeng Wang and the BBR team at Google
 (github.com/google/bbr)
