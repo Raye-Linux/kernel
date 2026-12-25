@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "steamdeck-lcd",
+  "name": "Steam Deck LCD (Jupiter)",
+  "codename": "Jupiter",
+  "status": "UNVERIFIED",
+  "detect": {
+    "pci": [
+      {
+        "vendor": "1002",
+        "device": "163f",
+        "description": "VanGogh [AMD Custom GPU 0405]"
+      }
+    ],
+    "dmi_tokens": ["Jupiter"]
+  },
+  "hardware": {
+    "gpu": {
+      "pci": "1002:163f",
+      "driver": "amdgpu",
+      "note": "pci.ids marks 1002:163f as VanGogh [AMD Custom GPU 0405], used in the Steam Deck LCD"
+    },
+    "wifi": {
+      "pci": "10ec:c822",
+      "driver": "rtw88_8822ce",
+      "note": "RTL8822CE; the rtw88 driver loads rtw88/rtw8822c_fw.bin"
+    },
+    "bluetooth": {
+      "usb": "13d3:3553",
+      "driver": "btusb",
+      "note": "IMC Networks; the HCI transport is USB"
+    },
+    "audio": {
+      "pci": "1022:15e2",
+      "drivers": [
+        "snd_pci_acp5x",
+        "snd_acp5x_i2s",
+        "snd_acp5x_pcm_dma",
+        "snd_soc_acp5x_mach",
+        "snd_soc_cs35l41_spi",
+        "snd_soc_nau8821"
+      ],
+      "note": "LCD built-in audio works out of the box since Linux 6.1 (Arch Wiki)"
+    },
+    "touchscreen": {
+      "hid": "2808:1015",
+      "driver": "i2c_hid_acpi",
+      "note": "FocalTech FTS3528 over I2C-HID; it is not a Goodix controller"
+    },
+    "controls": {
+      "usb": "28de:1205",
+      "driver": "hid_steam",
+      "note": "Valve Steam Controller interface; hid-steam exposes lizard and gamepad modes"
+    },
+    "microsd": {
+      "pci": "1217:8621",
+      "driver": "sdhci_pci",
+      "note": "O2 Micro microSD reader"
+    }
+  },
+  "config": {
+    "required": {
+      "CONFIG_DRM_AMDGPU": "m",
+      "CONFIG_AMD_PMC": "m",
+      "CONFIG_MFD_STEAMDECK": "m",
+      "CONFIG_SENSORS_STEAMDECK": "m",
+      "CONFIG_LEDS_STEAMDECK": "m",
+      "CONFIG_EXTCON_STEAMDECK": "m",
+      "CONFIG_HID_STEAM": "m",
+      "CONFIG_I2C_HID_ACPI": "m",
+      "CONFIG_MMC_SDHCI": "m",
+      "CONFIG_MMC_SDHCI_PCI": "m",
+      "CONFIG_RTW88": "m",
+      "CONFIG_RTW88_8822CE": "m",
+      "CONFIG_BT_HCIBTUSB": "m",
+      "CONFIG_SND_SOC_AMD_ACP5x": "m",
+      "CONFIG_SND_SOC_AMD_VANGOGH_MACH": "m",
+      "CONFIG_SND_SOC_CS35L41_SPI": "m",
+      "CONFIG_SND_SOC_NAU8821": "m"
+    },
+    "inherited": {
+      "CONFIG_HID_MULTITOUCH": "y",
+      "CONFIG_USB_XHCI_HCD": "y",
+      "CONFIG_TYPEC": "y"
+    }
+  },
+  "firmware": [
+    "amdgpu/vangogh_asd.bin",
+    "amdgpu/vangogh_ce.bin",
+    "amdgpu/vangogh_dmcub.bin",
+    "amdgpu/vangogh_me.bin",
+    "amdgpu/vangogh_mec.bin",
+    "amdgpu/vangogh_mec2.bin",
+    "amdgpu/vangogh_pfp.bin",
+    "amdgpu/vangogh_rlc.bin",
+    "amdgpu/vangogh_sdma.bin",
+    "amdgpu/vangogh_toc.bin",
+    "amdgpu/vangogh_vcn.bin",
+    "rtw88/rtw8822c_fw.bin",
+    "rtw88/rtw8822c_wow_fw.bin",
+    "cirrus/cs35l41-dsp1-spk-prot.wmfw",
+    "cirrus/cs35l41-dsp1-spk-prot.bin"
+  ],
+  "display": {
+    "panel": "LCD",
+    "refresh_rates": {
+      "auto": [60],
+      "workable_forced": [50],
+      "note": "Only 60 Hz is auto-detected; 50 Hz works when forced through KMS (Arch Wiki)"
+    }
+  },
+  "known_issues": [
+    {
+      "id": "lcd-refresh",
+      "summary": "Only 60 Hz is auto-detected; other rates need a forced KMS mode.",
+      "source": "https://wiki.archlinux.org/title/Steam_Deck#Refresh_rates"
+    },
+    {
+      "id": "lcd-audio",
+      "summary": "Built-in audio works since Linux 6.1; this repository has no physical playback test.",
+      "source": "https://wiki.archlinux.org/title/Steam_Deck#Audio"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Arch Wiki: Steam Deck hardware table (LCD/Jupiter IDs)",
+      "url": "https://wiki.archlinux.org/title/Steam_Deck"
+    },
+    {
+      "title": "pci.ids: 1002:163f VanGogh [AMD Custom GPU 0405], used in the Steam Deck LCD",
+      "url": "https://pci-ids.ucw.cz/read/PC/1002/163f"
+    },
+    {
+      "title": "linux-firmware WHENCE: amdgpu/vangogh_* and rtw88/rtw8822c_*",
+      "url": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/WHENCE"
+    }
+  ]
+}
