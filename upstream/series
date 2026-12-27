@@ -16,17 +16,3 @@ patches/backports-audio.patch
 patches/backports-platform.patch
 patches/backports-input.patch
 patches/backports-devices.patch
-patches/amd-gpio.patch
-patches/ath10k.patch
-patches/cameras.patch
-patches/hid-surface.patch
-patches/ipts.patch
-patches/ithc.patch
-patches/mwifiex.patch
-patches/surface-button.patch
-patches/surface-gpe.patch
-patches/surface-sam-over-hid.patch
-patches/surface-sam.patch
-patches/surface-shutdown.patch
-patches/surface-typecover.patch
-patches/surface3.patch
