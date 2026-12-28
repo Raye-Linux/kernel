@@ -1,0 +1,35 @@
+name: vb
+
+on:
+  push:
+    paths:
+      - "vb/**"
+      - "tests/test_vb.py"
+      - ".github/workflows/vb.yml"
+      - "config/raye.config"
+  pull_request:
+    paths:
+      - "vb/**"
+      - "tests/test_vb.py"
+      - ".github/workflows/vb.yml"
+      - "config/raye.config"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install signing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sbsigntool openssl
+          sudo apt-get install -y --no-install-recommends systemd-boot-efi || true
+      - name: Component selftest
+        run: vb/vb selftest
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -p 'test_vb*.py' -v
+      - name: Read-only status
+        run: vb/vb status --json > /dev/null
