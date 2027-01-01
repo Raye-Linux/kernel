@@ -59,6 +59,32 @@ def test_series_applies_in_order(tmp_path, additional):
         assert result.returncode == 0, f"{patch.name}\n{result.stdout.decode()}\n{result.stderr.decode()}"
 
 
+def test_a_merge_never_hides_the_only_write_from_adios(tmp_path):
+    # adios_has_work() reads the state without the lock. When a merge took the
+    # only request out of the tree and put it back, the state said "no work"
+    # for a moment, the queue did not run, and the write waited forever
+    names = (UPSTREAM / "series").read_text().split()
+    assert names.index("patches/adios-stuck-write.patch") == names.index("patches/adios.patch") + 1
+    adios = (UPSTREAM / "patches/adios.patch").read_text()
+    start = adios.index("diff --git a/block/adios.c ")
+    fix = (UPSTREAM / "patches/adios-stuck-write.patch").read_text()
+    for text in (adios[start:adios.index("diff --git ", start + 1)], fix):
+        subprocess.run(["patch", "-p1", "--fuzz=0", "--forward", "--batch"],
+                       cwd=tmp_path, input=text, text=True, check=True, capture_output=True)
+    code = (tmp_path / "block/adios.c").read_text()
+    body = code[code.index("static void adios_request_merged("):]
+    body = body[:body.index("\n}\n")]
+    assert "del_from_dl_tree(" not in body
+    assert body.index("unlink_from_dl_tree(") < body.index("add_to_dl_tree(") < body.index("update_dl_state(")
+
+
+def test_the_baseline_leaves_out_what_belongs_to_adios():
+    left_out = re.findall(r"-e /(\S+\.patch)", (UPSTREAM / "prepare.sh").read_text())
+    for name in (UPSTREAM / "series").read_text().split():
+        if "+++ b/block/adios.c" in (UPSTREAM / name).read_text():
+            assert Path(name).name in left_out
+
+
 def test_memory_and_block_keep_their_upstream_defaults():
     # 2026-12-18: proactive compaction 0, watermark boost 0 and MGLRU
     # min_ttl 1 s let an order-3 kernel allocation end an app with 4.6 GB
