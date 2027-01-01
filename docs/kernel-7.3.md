@@ -60,6 +60,7 @@ distribution, and one that `CREDITS` does not name.
 | `bore.patch` BORE 7.0.0 | Masahito Suzuki (github.com/firelzrd/bore-scheduler); three lines fitted to 7.3.10 | `kernel.sched_bore=0` |
 | `poc-selector.patch` POC Selector 3.0.2 | Masahito Suzuki (firelzrd/poc-selector), as published for 7.3.10 | `kernel.sched_poc_selector=0` |
 | `adios.patch` ADIOS 3.3.0r3, default on SSD/NVMe | Masahito Suzuki (firelzrd/adios), as published | `echo none > /sys/block/<dev>/queue/scheduler` |
+| `adios-stuck-write.patch` | Raye's | no; mends `adios.patch`, where a write could wait forever |
 | `bbr3.patch` BBRv3, default congestion control | Google (github.com/google/bbr, bbr-v3-2026-09-16-01, 13 commits; one tcp.c context line moved) | `sysctl net.ipv4.tcp_congestion_control=cubic` |
 | `tcp-default-bbr3.patch` | Raye's | makes BBR3 the default when `bbr3.patch` is in |
 | `backports-*.patch` laptop fixes from Linux 7.4, 7.5 and the maintainers' for-next trees | their authors on kernel.org; each header names the commit and the tree | no |

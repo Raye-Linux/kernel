@@ -9,6 +9,7 @@ patches/module-signing-key.patch
 patches/x86-64-v3.patch
 patches/bore.patch
 patches/adios.patch
+patches/adios-stuck-write.patch
 patches/poc-selector.patch
 patches/bbr3.patch
 patches/tcp-default-bbr3.patch

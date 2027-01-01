@@ -39,7 +39,7 @@ Alexandre Frade (XanMod)
 
 Raye
     0001 crash screen, 0009 EFI stub, secure-boot-lockdown,
-    module-signing-key, x86-64-v3, tcp-default-bbr3.
+    module-signing-key, x86-64-v3, tcp-default-bbr3, adios-stuck-write.
 
 backports-*.patch: fixes from Linux 7.4, 7.5 and the maintainers' trees
     Each names its commit. Raye changed only what 7.3 needed; those patches

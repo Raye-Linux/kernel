@@ -1,0 +1,66 @@
+adios: do not hide the only request while a merge moves it
+
+When a bio is merged into a request, adios_request_merged() takes the
+request out of the deadline tree and puts it back. If it is the only one
+there, the tree's bit in ad->state goes down and up again. adios_has_work()
+reads that state without ad->lock. A submitter that has just queued the
+request and looks at that moment finds no work and does not run the queue;
+the merge does not run it either. The request then stays in the scheduler
+until something else is written to the disk, and whoever waits for it hangs.
+
+Leave the bit up while the request moves.
+
+--- a/block/adios.c
++++ b/block/adios.c
+@@ -774,8 +774,8 @@
+ 		set_adios_state(ad, ADIOS_STATE_DL, dl_idx, true);
+ }
+ 
+-// Remove a request from the deadline-sorted red-black tree
+-static void del_from_dl_tree(
++// Take a request out of the deadline-sorted red-black tree, leave the state
++static void unlink_from_dl_tree(
+ 		struct adios_data *ad, bool dl_idx, struct request *rq) {
+ 	struct rb_root_cached *root = &ad->dl_tree[dl_idx];
+ 	struct adios_rq_data *rd = get_rq_data(rq);
+@@ -787,11 +787,21 @@
+ 		kmem_cache_free(ad->dl_group_pool, dlg);
+ 	}
+ 	rd->dl_group = NULL;
++}
+ 
++// Lower the state bit of a deadline-sorted red-black tree that is empty
++static void update_dl_state(struct adios_data *ad, bool dl_idx) {
+ 	if (RB_EMPTY_ROOT(&ad->dl_tree[dl_idx].rb_root))
+ 		set_adios_state(ad, ADIOS_STATE_DL, dl_idx, false);
+ }
+ 
++// Remove a request from the deadline-sorted red-black tree
++static void del_from_dl_tree(
++		struct adios_data *ad, bool dl_idx, struct request *rq) {
++	unlink_from_dl_tree(ad, dl_idx, rq);
++	update_dl_state(ad, dl_idx);
++}
++
+ // Remove a request from the scheduler
+ static void remove_request(struct adios_data *ad, struct request *rq) {
+ 	bool dl_idx = adios_optype_not_read(rq);
+@@ -848,9 +858,16 @@
+ 	bool dl_idx = adios_optype_not_read(req);
+ 	struct adios_data *ad = q->elevator->elevator_data;
+ 
+-	// Reposition request in the deadline-sorted tree
+-	del_from_dl_tree(ad, dl_idx, req);
++	/*
++	 * Reposition request in the deadline-sorted tree. The state bit stays
++	 * up meanwhile: adios_has_work() reads it without ad->lock. If this is
++	 * the only request and its submitter found the bit down, it would not
++	 * run the queue. A merge does not run it either, so the request would
++	 * wait forever.
++	 */
++	unlink_from_dl_tree(ad, dl_idx, req);
+ 	add_to_dl_tree(ad, dl_idx, req);
++	update_dl_state(ad, dl_idx);
+ }
+ 
+ // Handle merging of requests after one has been merged into another
